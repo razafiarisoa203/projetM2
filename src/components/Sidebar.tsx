@@ -14,7 +14,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { logout as ssoLogout } from '../utils/logout';
 
 
-const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
+const Sidebar = ({ isSidebarOpen, toggleSidebar }) => {
   const location = useLocation();
 
   const menuItems = [
@@ -56,8 +56,9 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
     <div
       className={`
         fixed left-0 top-22 h-[calc(96vh-4rem)] bg-white dark:bg-gray-800 shadow-lg flex flex-col transition-all duration-300 z-40 w-64 border-r border-gray-200 dark:border-gray-700 rounded-tr-xl rounded-br-lg
-        ${isMobile ? (isSidebarOpen ? 'translate-x-0' : '-translate-x-full') : ''}
+        ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
       `}
+      aria-hidden={!isSidebarOpen}
     >
       {/* Header du sidebar */}
       <div className="p-4 border-b border-gray-200 dark:border-gray-700">
@@ -80,7 +81,7 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
               <li key={index}>
                 <Link
                   to={item.path}
-                  onClick={() => isMobile && toggleSidebar()}
+                  onClick={() => isSidebarOpen && toggleSidebar()}
                   className={`flex items-center px-4 py-3 rounded-lg transition-all duration-200 border-l-4 ${
                     location.pathname === item.path
                       ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-500 shadow-sm'

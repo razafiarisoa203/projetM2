@@ -31,9 +31,7 @@ const AlignmentListPage = () => {
   }, []);
 
   const toggleSidebar = () => {
-    if (isMobile) {
-      setIsSidebarOpen(prev => !prev);
-    }
+    setIsSidebarOpen((prev) => !prev);
   };
 
   // Récupération ID utilisateur
@@ -346,12 +344,12 @@ const AlignmentListPage = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-200">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
 
-        {isMobile && isSidebarOpen && (
+        {isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30 lg:hidden"
+            className="fixed inset-0 bg-transparent z-30"
             style={{ pointerEvents: 'all' }}
           ></div>
         )}
@@ -375,17 +373,17 @@ const AlignmentListPage = () => {
 
   return (
     <div className="min-h-screen bg-green-50 dark:bg-gray-900 flex transition-colors duration-200">
-      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
 
-      {isMobile && isSidebarOpen && (
+      {isSidebarOpen && (
         <div
           onClick={toggleSidebar}
-          className="fixed inset-0 bg-transparent z-30 lg:hidden"
+          className="fixed inset-0 bg-transparent z-30"
           style={{ pointerEvents: 'all' }}
         ></div>
       )}
 
-      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden">
         <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
 
         <main className="flex-1 overflow-y-auto p-0 mt-25">

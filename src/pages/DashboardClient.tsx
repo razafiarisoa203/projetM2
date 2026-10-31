@@ -73,9 +73,7 @@ const DashboardClient = () => {
   }, []);
 
   const toggleSidebar = () => {
-    if (isMobile) {
-      setIsSidebarOpen((prev) => !prev);
-    }
+    setIsSidebarOpen((prev) => !prev);
   };
 
   const userData = authService.getUserInfo();
@@ -265,13 +263,12 @@ const DashboardClient = () => {
         <Sidebar
           isSidebarOpen={isSidebarOpen}
           toggleSidebar={toggleSidebar}
-          isMobile={isMobile}
         />
 
-        {isMobile && isSidebarOpen && (
+        {isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30 lg:hidden"
+            className="fixed inset-0 bg-transparent z-30"
             style={{ pointerEvents: "all" }}
           ></div>
         )}
@@ -304,18 +301,17 @@ const DashboardClient = () => {
       <Sidebar
         isSidebarOpen={isSidebarOpen}
         toggleSidebar={toggleSidebar}
-        isMobile={isMobile}
       />
 
-      {isMobile && isSidebarOpen && (
+      {isSidebarOpen && (
         <div
           onClick={toggleSidebar}
-          className="fixed inset-0 bg-transparent z-30 lg:hidden"
+          className="fixed inset-0 bg-transparent z-30"
           style={{ pointerEvents: "all" }}
         ></div>
       )}
 
-      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden">
         <HeaderDashboard
           toggleSidebar={toggleSidebar}
           isSidebarOpen={isSidebarOpen}
