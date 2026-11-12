@@ -22,6 +22,7 @@ import { useNotificationSocket } from "../hooks/useNotificationSocket";
 
 export default function HeaderDashboard({
   toggleSidebar,
+  isSidebarOpen,
   isMobile,
   onProfileClick,
 }) {
@@ -264,15 +265,17 @@ export default function HeaderDashboard({
     <header className="fixed top-0 left-0 w-full bg-green-50/95 dark:bg-gray-900/95 backdrop-blur-sm border-b border-green-100 dark:border-gray-700 text-gray-800 dark:text-gray-100 flex items-center justify-between px-4 h-16 z-50 shadow-sm dark:shadow-black/30 transition-colors duration-300">
       {/* Gauche */}
       <div className="flex items-center space-x-3">
-        {isMobile ? (
-          <button
-            onClick={toggleSidebar}
-            className="p-2 rounded-full hover:bg-green-200/80 dark:hover:bg-gray-700 transition-colors"
-            aria-label="Menu"
-          >
-            <Menu size={22} className="text-gray-800 dark:text-white" />
-          </button>
-        ) : (
+        {/* Burger : disponible sur toutes les tailles d'écran */}
+        <button
+          onClick={toggleSidebar}
+          className="p-2 rounded-full hover:bg-green-200/80 dark:hover:bg-gray-700 transition-colors"
+          aria-label="Menu"
+          aria-expanded={Boolean(isSidebarOpen)}
+        >
+          <Menu size={22} className="text-gray-800 dark:text-white" />
+        </button>
+
+        {!isMobile && (
           <button
             onClick={() => navigate("/")}
             className="p-2 rounded-full hover:bg-green-200/80 dark:hover:bg-gray-700 transition-colors"
