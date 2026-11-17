@@ -42,7 +42,9 @@ const AlignmentDetailsPage = () => {
   }, []);
 
   const toggleSidebar = () => {
-    setIsSidebarOpen((prev) => !prev);
+    if (isMobile) {
+      setIsSidebarOpen(prev => !prev);
+    }
   };
 
   // Fonction pour récupérer les détails de l'alignement
@@ -342,12 +344,12 @@ const AlignmentDetailsPage = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
-        {isSidebarOpen && (
+        {isMobile && isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30"
+            className="fixed inset-0 bg-transparent z-30 lg:hidden"
             style={{ pointerEvents: 'all' }}
           ></div>
         )}
@@ -372,12 +374,12 @@ const AlignmentDetailsPage = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-gray-50 flex">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
-        {isSidebarOpen && (
+        {isMobile && isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30"
+            className="fixed inset-0 bg-transparent z-30 lg:hidden"
             style={{ pointerEvents: 'all' }}
           ></div>
         )}
@@ -412,12 +414,12 @@ const AlignmentDetailsPage = () => {
   if (!alignment) {
     return (
       <div className="min-h-screen bg-gray-50 flex">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
-        {isSidebarOpen && (
+        {isMobile && isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30"
+            className="fixed inset-0 bg-transparent z-30 lg:hidden"
             style={{ pointerEvents: 'all' }}
           ></div>
         )}
@@ -450,17 +452,17 @@ const AlignmentDetailsPage = () => {
 
   return (
     <div className="min-h-screen bg-green-50 flex">
-      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
-      {isSidebarOpen && (
+      {isMobile && isSidebarOpen && (
         <div
           onClick={toggleSidebar}
-          className="fixed inset-0 bg-transparent z-30"
+          className="fixed inset-0 bg-transparent z-30 lg:hidden"
           style={{ pointerEvents: 'all' }}
         ></div>
       )}
 
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
         <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
 
         <main className="flex-1 overflow-y-auto p-0 mt-25">

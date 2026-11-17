@@ -64,7 +64,9 @@ const ConstructionDetailsPage = () => {
   }, []);
 
   const toggleSidebar = () => {
-    setIsSidebarOpen((prev) => !prev);
+    if (isMobile) {
+      setIsSidebarOpen(prev => !prev);
+    }
   };
 
   // Fonction pour récupérer les détails de la construction
@@ -148,9 +150,9 @@ const ConstructionDetailsPage = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
-        {isSidebarOpen && (
-          <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30" />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+        {isMobile && isSidebarOpen && (
+          <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30 lg:hidden" />
         )}
         <div className="flex-1 flex flex-col overflow-hidden">
           <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
@@ -172,9 +174,9 @@ const ConstructionDetailsPage = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-gray-50 flex">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
-        {isSidebarOpen && (
-          <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30" />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+        {isMobile && isSidebarOpen && (
+          <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30 lg:hidden" />
         )}
         <div className="flex-1 flex flex-col overflow-hidden">
           <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
@@ -206,9 +208,9 @@ const ConstructionDetailsPage = () => {
   if (!construction) {
     return (
       <div className="min-h-screen bg-gray-50 flex">
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
-        {isSidebarOpen && (
-          <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30" />
+        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+        {isMobile && isSidebarOpen && (
+          <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30 lg:hidden" />
         )}
         <div className="flex-1 flex flex-col overflow-hidden">
           <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
@@ -238,11 +240,11 @@ const ConstructionDetailsPage = () => {
 
   return (
     <div className="min-h-screen bg-green-50 flex">
-      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
-      {isSidebarOpen && (
-        <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30" />
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+      {isMobile && isSidebarOpen && (
+        <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30 lg:hidden" />
       )}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
         <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
         <main className="flex-1 overflow-y-auto p-0 mt-25">
           <div className="bg-green-50 p-6 mb-8 -mt-6">

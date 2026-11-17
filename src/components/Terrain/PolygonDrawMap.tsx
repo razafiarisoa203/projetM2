@@ -1,0 +1,367 @@
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import "leaflet-draw/dist/leaflet.draw.css";
+import "leaflet-draw";
+import { Eraser, Map as MapIcon, Upload } from "lucide-react";
+
+export type LatLngPoint = { lat: number; lng: number };
+
+type PolygonDrawMapProps = {
+  /** Points du polygone (fermé ou non) */
+  value?: LatLngPoint[];
+  /** Appelé à chaque création / édition / suppression */
+  onChange?: (points: LatLngPoint[], areaM2: number) => void;
+  /** Hauteur CSS de la carte */
+  height?: string;
+  /** Centre initial */
+  center?: [number, number];
+  /** Zoom initial */
+  zoom?: number;
+  /** Label affiché sur le polygone */
+  label?: string;
+  /** Désactive le dessin */
+  readOnly?: boolean;
+};
+
+/** Surface approximative d'un polygone en m² (projection équirectangulaire locale). */
+export function computePolygonAreaM2(points: LatLngPoint[]): number {
+  if (!points || points.length < 3) return 0;
+  const R = 6378137; // rayon terrestre (m)
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const lats = points.map((p) => p.lat);
+  const meanLat = lats.reduce((a, b) => a + b, 0) / lats.length;
+  const cosLat = Math.cos(toRad(meanLat));
+
+  // Projection locale en mètres
+  const xy = points.map((p) => ({
+    x: toRad(p.lng) * R * cosLat,
+    y: toRad(p.lat) * R,
+  }));
+
+  let area = 0;
+  for (let i = 0; i < xy.length; i++) {
+    const j = (i + 1) % xy.length;
+    area += xy[i].x * xy[j].y - xy[j].x * xy[i].y;
+  }
+  return Math.abs(area / 2);
+}
+
+function pointsFromLayer(layer: L.Layer): LatLngPoint[] {
+  // @ts-expect-error leaflet polygon
+  const latlngs = layer.getLatLngs?.()?.[0] ?? layer.getLatLngs?.() ?? [];
+  const flat = Array.isArray(latlngs[0]) ? latlngs[0] : latlngs;
+  return (flat as L.LatLng[]).map((ll) => ({ lat: ll.lat, lng: ll.lng }));
+}
+
+/**
+ * Carte Leaflet avec dessin de polygone (leaflet-draw) + import GeoJSON.
+ */
+export default function PolygonDrawMap({
+  value,
+  onChange,
+  height = "320px",
+  center = [-18.9792, 47.5325], // Tanjombato / Antananarivo
+  zoom = 15,
+  label,
+  readOnly = false,
+}: PolygonDrawMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const drawnItemsRef = useRef<L.FeatureGroup | null>(null);
+  const drawControlRef = useRef<L.Control.Draw | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [vertexCount, setVertexCount] = useState(value?.length ?? 0);
+  const [drawing, setDrawing] = useState(false);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const emit = (points: LatLngPoint[]) => {
+    setVertexCount(points.length);
+    const area = computePolygonAreaM2(points);
+    onChangeRef.current?.(points, area);
+  };
+
+  const clearLayers = () => {
+    drawnItemsRef.current?.clearLayers();
+    emit([]);
+  };
+
+  const setPolygonFromPoints = (points: LatLngPoint[]) => {
+    if (!mapRef.current || !drawnItemsRef.current) return;
+    drawnItemsRef.current.clearLayers();
+    if (points.length < 3) {
+      emit([]);
+      return;
+    }
+    const latlngs = points.map((p) => L.latLng(p.lat, p.lng));
+    const polygon = L.polygon(latlngs, {
+      color: "#10b981",
+      weight: 2,
+      fillColor: "#34d399",
+      fillOpacity: 0.35,
+    });
+    drawnItemsRef.current.addLayer(polygon);
+    mapRef.current.fitBounds(polygon.getBounds(), { padding: [24, 24] });
+    emit(points);
+  };
+
+  // Init map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      zoomControl: true,
+      attributionControl: true,
+    }).setView(center, zoom);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap",
+    }).addTo(map);
+
+    // Satellite option (Google) as secondary base — keep OSM as default for reliability
+    // User can still see the parcel clearly at zoom 15+
+
+    const drawnItems = new L.FeatureGroup();
+    map.addLayer(drawnItems);
+    drawnItemsRef.current = drawnItems;
+
+    if (!readOnly) {
+      const drawControl = new L.Control.Draw({
+        position: "topright",
+        draw: {
+          polygon: {
+            allowIntersection: false,
+            showArea: true,
+            shapeOptions: {
+              color: "#10b981",
+              weight: 2,
+              fillColor: "#34d399",
+              fillOpacity: 0.35,
+            },
+          },
+          polyline: false,
+          rectangle: false,
+          circle: false,
+          circlemarker: false,
+          marker: false,
+        },
+        edit: {
+          featureGroup: drawnItems,
+          remove: true,
+        },
+      });
+      map.addControl(drawControl);
+      drawControlRef.current = drawControl;
+
+      map.on(L.Draw.Event.CREATED, (e: L.LeafletEvent) => {
+        const event = e as L.DrawEvents.Created;
+        drawnItems.clearLayers();
+        drawnItems.addLayer(event.layer);
+        const points = pointsFromLayer(event.layer);
+        emit(points);
+        setDrawing(false);
+      });
+
+      map.on(L.Draw.Event.EDITED, (e: L.LeafletEvent) => {
+        const event = e as L.DrawEvents.Edited;
+        let points: LatLngPoint[] = [];
+        event.layers.eachLayer((layer) => {
+          points = pointsFromLayer(layer);
+        });
+        emit(points);
+      });
+
+      map.on(L.Draw.Event.DELETED, () => {
+        emit([]);
+      });
+
+      map.on(L.Draw.Event.DRAWSTART, () => setDrawing(true));
+      map.on(L.Draw.Event.DRAWSTOP, () => setDrawing(false));
+    }
+
+    mapRef.current = map;
+
+    // Initial value
+    if (value && value.length >= 3) {
+      setPolygonFromPoints(value);
+    }
+
+    // Fix tiles size after mount
+    setTimeout(() => map.invalidateSize(), 100);
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      drawnItemsRef.current = null;
+      drawControlRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync external value (optional)
+  useEffect(() => {
+    if (!mapRef.current || !drawnItemsRef.current) return;
+    if (!value || value.length < 3) return;
+    // Avoid loop: only apply if different length
+    const current = drawnItemsRef.current.getLayers()[0];
+    if (current) {
+      const pts = pointsFromLayer(current);
+      if (pts.length === value.length) return;
+    }
+    setPolygonFromPoints(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const startDraw = () => {
+    if (!mapRef.current || readOnly) return;
+    // @ts-expect-error leaflet-draw internal
+    const drawer = new L.Draw.Polygon(mapRef.current, {
+      allowIntersection: false,
+      shapeOptions: {
+        color: "#10b981",
+        weight: 2,
+        fillColor: "#34d399",
+        fillOpacity: 0.35,
+      },
+    });
+    drawer.enable();
+    setDrawing(true);
+  };
+
+  const handleImportFile = async (file: File | null) => {
+    if (!file) return;
+    const text = await file.text();
+    const name = file.name.toLowerCase();
+
+    try {
+      let points: LatLngPoint[] = [];
+
+      if (name.endsWith(".json") || name.endsWith(".geojson")) {
+        const geo = JSON.parse(text);
+        const coords =
+          geo?.geometry?.coordinates?.[0] ??
+          geo?.features?.[0]?.geometry?.coordinates?.[0] ??
+          geo?.coordinates?.[0];
+        if (!coords) throw new Error("GeoJSON invalide");
+        points = coords.map((c: number[]) => ({ lat: c[1], lng: c[0] }));
+        // Remove closing duplicate if present
+        if (
+          points.length > 1 &&
+          points[0].lat === points[points.length - 1].lat &&
+          points[0].lng === points[points.length - 1].lng
+        ) {
+          points = points.slice(0, -1);
+        }
+      } else if (name.endsWith(".kml")) {
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(text, "text/xml");
+        const coordNode =
+          xml.querySelector("Polygon coordinates") ||
+          xml.querySelector("coordinates");
+        if (!coordNode?.textContent) throw new Error("KML sans coordonnées");
+        points = coordNode.textContent
+          .trim()
+          .split(/\s+/)
+          .map((pair) => {
+            const [lng, lat] = pair.split(",").map(Number);
+            return { lat, lng };
+          })
+          .filter((p) => !Number.isNaN(p.lat) && !Number.isNaN(p.lng));
+        if (
+          points.length > 1 &&
+          points[0].lat === points[points.length - 1].lat &&
+          points[0].lng === points[points.length - 1].lng
+        ) {
+          points = points.slice(0, -1);
+        }
+      } else {
+        throw new Error("Format non supporté (GeoJSON ou KML)");
+      }
+
+      if (points.length < 3) throw new Error("Polygone trop petit");
+      setPolygonFromPoints(points);
+    } catch (err) {
+      console.error(err);
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Impossible d'importer ce fichier de géométrie."
+      );
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {!readOnly && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={startDraw}
+            className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-colors ${
+              drawing
+                ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                : "border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
+            }`}
+          >
+            <MapIcon className="w-4 h-4" />
+            {drawing ? "Cliquez sur la carte…" : "Dessiner le polygone"}
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            <Upload className="w-4 h-4" />
+            Importer un polygone
+          </button>
+          <button
+            type="button"
+            onClick={clearLayers}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            <Eraser className="w-4 h-4" />
+            Effacer le tracé
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".geojson,.json,.kml"
+            className="hidden"
+            onChange={(e) => handleImportFile(e.target.files?.[0] ?? null)}
+          />
+        </div>
+      )}
+
+      <div
+        className="relative rounded-xl border border-emerald-100 dark:border-emerald-900/40 overflow-hidden z-0"
+        style={{ height }}
+      >
+        <div ref={containerRef} className="w-full h-full" />
+        {label && (
+          <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/90 dark:bg-gray-900/80 text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 z-[1000]">
+            <MapIcon className="w-3.5 h-3.5" />
+            {label}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              vertexCount >= 3 ? "bg-emerald-500" : "bg-gray-400"
+            }`}
+          />
+          {vertexCount >= 3
+            ? `Polygone · ${vertexCount} sommets`
+            : "Aucun polygone — dessinez ou importez (GeoJSON / KML)"}
+        </span>
+        <span>Cliquez pour placer les sommets, double-clic pour fermer</span>
+      </div>
+    </div>
+  );
+}

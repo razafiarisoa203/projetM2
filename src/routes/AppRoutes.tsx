@@ -21,6 +21,12 @@ import ConstructionDetailsPage from '../pages/ConstructionDetailsPage';
 import PermisRemblai from '../pages/PermisRemblai';
 import PrescriptionUrbanisme from '../pages/PrescriptionUrbanisme';
 
+// Terrain
+import TerrainListPage from '../pages/Terrain/TerrainListPage';
+import TerrainDetailPage from '../pages/Terrain/TerrainDetailPage';
+import TerrainAddManualPage from '../pages/Terrain/TerrainAddManualPage';
+import TerrainAddByReferencePage from '../pages/Terrain/TerrainAddByReferencePage';
+
 // Admin & Profile
 import AdminDashboard from "../pages/Admin/AdminDashboard";
 import UsersList from "../components/Users/UsersList";
@@ -145,6 +151,40 @@ function App() {
           element={
             <ProfileRequiredRoute>
               <PermisRemblai />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Terrain */}
+        <Route
+          path="/terrain"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainListPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/terrain/ajouter"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainAddManualPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/terrain/ajouter-reference"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainAddByReferencePage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/terrain/:id"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainDetailPage />
             </ProfileRequiredRoute>
           }
         />
