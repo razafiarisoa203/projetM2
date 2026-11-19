@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import Sidebar from '../components/Sidebar';
-import HeaderDashboard from '../components/HeaderDashboard';
-import { ChevronRight } from 'lucide-react';
-import { Link } from "react-router-dom";
-import Carte from '../components/cartographie/carte';
+import React, { useState, useEffect } from "react";
+import Sidebar from "../components/Sidebar";
+import HeaderDashboard from "../components/HeaderDashboard";
+import Carte from "../components/cartographie/carte";
 
 const PrescriptionUrbanisme = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -14,23 +12,23 @@ const PrescriptionUrbanisme = () => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 1024);
     };
-    window.addEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
     handleResize();
-    return () => window.removeEventListener('resize', handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   const toggleSidebar = () => {
     if (isMobile) {
-      setIsSidebarOpen(prev => !prev);
+      setIsSidebarOpen((prev) => !prev);
     }
   };
 
   return (
-    <div className="min-h-screen bg-green-50 dark:bg-gray-900 flex">
-      <Sidebar 
-        isSidebarOpen={isSidebarOpen} 
-        toggleSidebar={toggleSidebar} 
-        isMobile={isMobile} 
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-300">
+      <Sidebar
+        isSidebarOpen={isSidebarOpen}
+        toggleSidebar={toggleSidebar}
+        isMobile={isMobile}
       />
 
       {/* Overlay mobile */}
@@ -38,62 +36,32 @@ const PrescriptionUrbanisme = () => {
         <div
           onClick={toggleSidebar}
           className="fixed inset-0 bg-black/40 z-30 lg:hidden"
-          style={{ pointerEvents: 'all' }}
         />
       )}
 
-      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
-        <HeaderDashboard 
-          toggleSidebar={toggleSidebar} 
-          isSidebarOpen={isSidebarOpen} 
-          isMobile={isMobile} 
+      <div className="lg:ml-64 flex-1 min-w-0 flex flex-col">
+        <HeaderDashboard
+          toggleSidebar={toggleSidebar}
+          isSidebarOpen={isSidebarOpen}
+          isMobile={isMobile}
         />
 
-        <main className="flex-1 overflow-y-auto p-0 mt-25">
-          {/* Header avec breadcrumb */}
-          <div className="bg-green-50 dark:bg-gray-900 p-6 mb-8 -mt-6">
-            {/* Breadcrumb */}
-            <nav 
-              className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-6" 
-              aria-label="Breadcrumb"
-            >
-              <Link 
-                to="/" 
-                className="hover:text-green-600 dark:hover:text-green-400 transition-colors"
-              >
-                Accueil
-              </Link>
-              <ChevronRight className="w-4 h-4 mx-2 text-gray-400 dark:text-gray-500" />
-              <Link 
-                to="/dashboard" 
-                className="hover:text-green-600 dark:hover:text-green-400 transition-colors"
-              >
-                Dashboard
-              </Link>
-              <ChevronRight className="w-4 h-4 mx-2 text-gray-400 dark:text-gray-500" />
-              <span className="text-gray-900 dark:text-gray-200 font-medium">
-                Prescription d'urbanisme
-              </span>
-            </nav>
-
+        <main className="flex-1 pt-[72px]">
+          <div className="px-4 sm:px-8 lg:px-12 py-10 space-y-8">
             {/* Titre */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 ml-4 mr-4 lg:ml-14 lg:mr-16">
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                  Prescription d'Urbanisme
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  Gestion des prescriptions d'urbanisme
-                </p>
-              </div>
+            <div>
+              <h1 className="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-white tracking-tight">
+                Prescription d'Urbanisme
+              </h1>
+              <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                Gestion des prescriptions d'urbanisme
+              </p>
             </div>
 
             {/* Contenu principal - Carte */}
-            <div 
-              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm dark:shadow-none 
-                         border border-transparent dark:border-gray-700 
-                         p-6 ml-4 mr-4 lg:ml-14 lg:mr-16 overflow-hidden"
-              style={{ height: 'calc(100vh - 200px)' }}
+            <div
+              className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 p-4 sm:p-6 overflow-hidden"
+              style={{ height: "calc(100vh - 230px)", minHeight: "480px" }}
             >
               <Carte />
             </div>
