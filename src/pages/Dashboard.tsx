@@ -1,511 +1,405 @@
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
-  ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Clock,
+  FileText,
+  FolderOpen,
   MapPin,
+  MoreHorizontal,
+  Mountain,
   Search,
-  User
 } from 'lucide-react';
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
-
+import HeaderDashboard from '../components/HeaderDashboard';
 
 const ActionsDashboard = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [sortField, setSortField] = useState('dateSubmission');
-  const [sortDirection, setSortDirection] = useState('desc');
-  const [selectedActions, setSelectedActions] = useState(new Set());
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
 
-  const itemsPerPage = 10;
+  React.useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener('resize', handleResize);
+    handleResize();
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
-  // Données d'exemple étendues
-  const allActions = useMemo(() => [
-    {
-      dossier: "56DAL-43023-05-2025",
-      proprietaire: "Ruffin",
-      commune: "Antananarivo",
-      region: "Analamanga",
-      dateSubmission: "2024-01-15",
-      status: "pending",
-      statusText: "En cours"
-    },
-    {
-      dossier: "57DAL-43024-05-2025",
-      proprietaire: "Marie Dupont",
-      commune: "Fianarantsoa",
-      region: "Haute Matsiatra",
-      dateSubmission: "2024-01-20",
-      status: "completed",
-      statusText: "Terminé"
-    },
-    {
-      dossier: "58DAL-43025-05-2025",
-      proprietaire: "Jean Martin",
-      commune: "Toamasina",
-      region: "Atsinanana",
-      dateSubmission: "2024-01-25",
-      status: "rejected",
-      statusText: "Rejeté"
-    },
-    {
-      dossier: "59DAL-43026-05-2025",
-      proprietaire: "Sophie Rakoto",
-      commune: "Mahajanga",
-      region: "Boeny",
-      dateSubmission: "2024-02-01",
-      status: "pending",
-      statusText: "En cours"
-    },
-    {
-      dossier: "60DAL-43027-05-2025",
-      proprietaire: "Paul Andry",
-      commune: "Antsiranana",
-      region: "Diana",
-      dateSubmission: "2024-02-05",
-      status: "completed",
-      statusText: "Terminé"
-    }
-  ], []);
+  const toggleSidebar = () => {
+    if (isMobile) setIsSidebarOpen((prev) => !prev);
+  };
 
-  // Fonction de filtrage et tri
-  const filteredAndSortedActions = useMemo(() => {
-    let filtered = allActions;
-
-    // Filtrage par terme de recherche
-    if (searchTerm) {
-      filtered = filtered.filter(action =>
-        action.dossier.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        action.proprietaire.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (action.etat || '').toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    }
-
-    // Filtrage par statut
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(action => action.status === statusFilter);
-    }
-
-    // Tri
-    filtered.sort((a, b) => {
-      let aVal = a[sortField];
-      let bVal = b[sortField];
-
-      if (sortField === 'dateSubmission' || sortField === 'dateDelivrance') {
-        aVal = new Date(aVal || '1970-01-01');
-        bVal = new Date(bVal || '1970-01-01');
-      }
-
-      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    return filtered;
-  }, [allActions, searchTerm, statusFilter, sortField, sortDirection]);
-
-  // Pagination
-  const totalPages = Math.ceil(filteredAndSortedActions.length / itemsPerPage);
-  const currentActions = filteredAndSortedActions.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
+  // Données d'exemple (à remplacer par tes appels API)
+  const allActions = useMemo(
+    () => [
+      {
+        id: '1',
+        reference: 'PC-2024-0892',
+        demandeur: 'Andry Randriamanana',
+        type: 'Construction',
+        date: 'Il y a 2 heures',
+        status: 'en_cours',
+        statusText: 'En cours',
+      },
+      {
+        id: '2',
+        reference: 'AL-2024-0145',
+        demandeur: 'Marie Louise Vololona',
+        type: 'Alignement',
+        date: 'Hier à 14:30',
+        status: 'valide',
+        statusText: 'Validé',
+      },
+      {
+        id: '3',
+        reference: 'RE-2024-0032',
+        demandeur: 'Société Z-Urban',
+        type: 'Remblayage',
+        date: '3 Oct 2024',
+        status: 'rejete',
+        statusText: 'Rejeté',
+      },
+      {
+        id: '4',
+        reference: 'AL-2024-0148',
+        demandeur: 'Hery Razafindratsira',
+        type: 'Alignement',
+        date: '2 Oct 2024',
+        status: 'valide',
+        statusText: 'Validé',
+      },
+      {
+        id: '5',
+        reference: 'PC-2024-0901',
+        demandeur: 'Faly Nivohy',
+        type: 'Construction',
+        date: '1 Oct 2024',
+        status: 'en_cours',
+        statusText: 'En cours',
+      },
+    ],
+    []
   );
 
-  // Statistiques
-  const stats = useMemo(() => {
-    return {
-      total: allActions.length,
-      pending: allActions.filter(a => a.status === 'pending').length,
-      completed: allActions.filter(a => a.status === 'completed').length,
-      rejected: allActions.filter(a => a.status === 'rejected' || a.status === 'error').length
+  // Filtrage
+  const filteredActions = useMemo(() => {
+    return allActions.filter((action) => {
+      const matchesSearch =
+        !searchTerm ||
+        action.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        action.demandeur.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        action.type.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === 'all' || action.status === statusFilter;
+
+      const matchesType =
+        typeFilter === 'all' ||
+        action.type.toLowerCase() === typeFilter.toLowerCase();
+
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [allActions, searchTerm, statusFilter, typeFilter]);
+
+  // Stats (exemple — brancher sur tes vraies données)
+  const stats = {
+    dossiersEnAttente: 124,
+    permisDelivres: 1842,
+    alignementsValides: 567,
+    remblayages: 89,
+  };
+
+  // Badge de statut style Figma
+  const getStatusBadge = (status, statusText) => {
+    const config = {
+      en_cours: {
+        bg: 'bg-amber-50 dark:bg-amber-900/30',
+        text: 'text-amber-700 dark:text-amber-300',
+        ring: 'ring-amber-600/20',
+        dot: 'bg-amber-500',
+      },
+      valide: {
+        bg: 'bg-emerald-50 dark:bg-emerald-900/30',
+        text: 'text-emerald-700 dark:text-emerald-300',
+        ring: 'ring-emerald-600/20',
+        dot: 'bg-emerald-500',
+      },
+      rejete: {
+        bg: 'bg-red-50 dark:bg-red-900/30',
+        text: 'text-red-700 dark:text-red-300',
+        ring: 'ring-red-600/20',
+        dot: 'bg-red-500',
+      },
+    }[status] || {
+      bg: 'bg-gray-50 dark:bg-gray-700',
+      text: 'text-gray-700 dark:text-gray-300',
+      ring: 'ring-gray-600/20',
+      dot: 'bg-gray-400',
     };
-  }, [allActions]);
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-300 dark:border-yellow-800';
-      case 'completed':
-        return 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800';
-      case 'error':
-      case 'rejected':
-        return 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600';
-    }
-  };
-
-  const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  const handleSelectAction = (actionId) => {
-    const newSelected = new Set(selectedActions);
-    if (newSelected.has(actionId)) {
-      newSelected.delete(actionId);
-    } else {
-      newSelected.add(actionId);
-    }
-    setSelectedActions(newSelected);
-  };
-
-  const handleSelectAll = () => {
-    if (selectedActions.size === currentActions.length) {
-      setSelectedActions(new Set());
-    } else {
-      setSelectedActions(new Set(currentActions.map(a => a.id)));
-    }
-  };
-
-  const handlePageChange = (page) => {
-    setCurrentPage(Math.max(1, Math.min(page, totalPages)));
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${config.bg} ${config.text} ${config.ring}`}
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} />
+        {statusText}
+      </span>
+    );
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-300">
-      {/* Sidebar Placeholder */}
-      <Sidebar />
+    <div className="min-h-screen bg-green-50 dark:bg-gray-900 flex transition-colors duration-300">
+      <Sidebar
+        isSidebarOpen={isSidebarOpen}
+        toggleSidebar={toggleSidebar}
+        isMobile={isMobile}
+      />
 
-      {/* Main Content */}
-      <div className="ml-40 flex-1 flex flex-col overflow-hidden">
-        <main className="flex-1 overflow-y-auto p-6">
-          <div className="max-w-7xl mx-auto">
-            {/* Page Header */}
-            <div className="mb-8">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">Mes actions</h1>
-                  <p className="text-gray-600 dark:text-gray-400">Bienvenue dans votre espace personnel</p>
+      {isMobile && isSidebarOpen && (
+        <div
+          onClick={toggleSidebar}
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+        />
+      )}
+
+      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
+        <HeaderDashboard
+          toggleSidebar={toggleSidebar}
+          isSidebarOpen={isSidebarOpen}
+          isMobile={isMobile}
+        />
+
+        <main className="flex-1 overflow-y-auto p-0 mt-25">
+          {/* Header section */}
+          <div className="bg-green-50 dark:bg-gray-900 p-6 mb-8 -mt-6">
+            <div className="ml-4 mr-4 lg:ml-14 lg:mr-16">
+              <h1 className="text-2xl lg:text-3xl font-semibold text-gray-900 dark:text-white tracking-tight">
+                Bienvenue dans l'Archive Numérique
+              </h1>
+              <p className="mt-1.5 text-sm text-gray-600 dark:text-gray-400">
+                Gestion centralisée des autorisations d'urbanisme à Madagascar
+              </p>
+            </div>
+          </div>
+
+          {/* Contenu principal */}
+          <div className="space-y-6 bg-white dark:bg-gray-900 -mt-10 pt-8 pb-12 transition-colors duration-200">
+            {/* ——— Stats Cards ——— */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 ml-4 mr-4 lg:ml-20 lg:mr-20">
+              {[
+                {
+                  title: 'Dossiers en attente',
+                  value: stats.dossiersEnAttente.toLocaleString(),
+                  icon: Clock,
+                },
+                {
+                  title: 'Permis délivrés',
+                  value: stats.permisDelivres.toLocaleString(),
+                  icon: FileText,
+                },
+                {
+                  title: 'Alignements validés',
+                  value: stats.alignementsValides.toLocaleString(),
+                  icon: CheckCircle2,
+                },
+                {
+                  title: 'Remblayages',
+                  value: stats.remblayages.toLocaleString(),
+                  icon: Mountain,
+                },
+              ].map((stat) => (
+                <div
+                  key={stat.title}
+                  className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col justify-between min-h-[110px]"
+                >
+                  <div className="flex items-start justify-between">
+                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                      {stat.title}
+                    </span>
+                    <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+                      <stat.icon className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight mt-2">
+                    {stat.value}
+                  </p>
                 </div>
-                <div className="flex gap-3">
-                  <button onClick={() => navigate('/alignement')} className="bg-lime-600 dark:bg-lime-700 hover:bg-lime-700 dark:hover:bg-lime-600 text-white px-6 py-2.5 flex items-center space-x-2 transition-colors shadow-sm">
-                    <span className="text-lg">+</span>
-                    <span>Nouvelle alignement</span>
-                  </button>
-                  <button onClick={() => navigate('/permis')} className="bg-lime-600 dark:bg-lime-700 hover:bg-lime-700 dark:hover:bg-lime-600 text-white px-6 py-2.5 flex items-center space-x-2 transition-colors shadow-sm">
-                    <span className="text-lg">+</span>
-                    <span>Demande de permis</span>
-                  </button>
-                </div>
+              ))}
+            </div>
+
+            {/* ——— Filtres ——— */}
+            <div className="flex flex-col lg:flex-row gap-3 ml-4 mr-4 lg:ml-20 lg:mr-20">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Rechercher un dossier..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm placeholder:text-gray-400 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-emerald-500/40 outline-none shadow-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-11 px-4 rounded-xl bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm border border-gray-200 dark:border-gray-700 shadow-sm focus:ring-2 focus:ring-emerald-500/40 outline-none min-w-[130px]"
+                >
+                  <option value="all">Statut Tous</option>
+                  <option value="en_cours">En cours</option>
+                  <option value="valide">Validé</option>
+                  <option value="rejete">Rejeté</option>
+                </select>
+
+                <select
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className="h-11 px-4 rounded-xl bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm border border-gray-200 dark:border-gray-700 shadow-sm focus:ring-2 focus:ring-emerald-500/40 outline-none min-w-[130px]"
+                >
+                  <option value="all">Type Tous</option>
+                  <option value="Construction">Construction</option>
+                  <option value="Alignement">Alignement</option>
+                  <option value="Remblayage">Remblayage</option>
+                </select>
               </div>
             </div>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <div
-                onClick={() => setStatusFilter('all')}
-                className={`bg-white dark:bg-gray-800 shadow-sm p-6 flex items-center justify-between hover:shadow-md dark:hover:shadow-black/30 transition-all cursor-pointer border-l-4 ${statusFilter === 'all' ? 'border-lime-500 bg-lime-50 dark:bg-lime-900/20' : 'border-lime-500'}`}
-              >
-                <div className="flex items-center space-x-4">
-                  <div className="p-3 bg-lime-100 dark:bg-lime-900/40 rounded-lg text-lime-600 dark:text-lime-400">
-                    <span className="text-xl">
-                      <MapPin className="w-6 h-6" />
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-500 dark:text-gray-400">Tous les actions</div>
-                    <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.total}</div>
-                  </div>
-                </div>
-                <span className="text-gray-400 dark:text-gray-500">→</span>
+            {/* ——— Tableau Demandes Récentes ——— */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden ml-4 mr-4 lg:ml-20 lg:mr-20">
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 sm:px-6 py-5 border-b border-gray-100 dark:border-gray-700">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Demandes Récentes
+                </h2>
+                <Link
+                  to="/dashboard/actions"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                >
+                  Voir tout
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
               </div>
 
-              <div
-                onClick={() => setStatusFilter('pending')}
-                className={`bg-white dark:bg-gray-800 shadow-sm p-6 flex items-center justify-between hover:shadow-md dark:hover:shadow-black/30 transition-all cursor-pointer border-l-4 ${statusFilter === 'pending' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-blue-500'}`}
-              >
-                <div className="flex items-center space-x-4">
-                  <div className="p-3 bg-blue-100 dark:bg-blue-900/40 rounded-lg text-blue-600 dark:text-blue-400">
-                    <span className="text-xl">
-                      <Clock className="w-6 h-6" />
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-500 dark:text-gray-400">En attente</div>
-                    <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.pending}</div>
-                  </div>
-                </div>
-                <span className="text-gray-400 dark:text-gray-500">→</span>
-              </div>
-
-              <div
-                onClick={() => setStatusFilter('completed')}
-                className={`bg-white dark:bg-gray-800 shadow-sm p-6 flex items-center justify-between hover:shadow-md dark:hover:shadow-black/30 transition-all cursor-pointer border-l-4 ${statusFilter === 'completed' ? 'border-green-500 bg-green-50 dark:bg-green-900/20' : 'border-green-500'}`}
-              >
-                <div className="flex items-center space-x-4">
-                  <div className="p-3 bg-green-100 dark:bg-green-900/40 rounded-lg text-green-600 dark:text-green-400">
-                    <span className="text-xl">
-                      <CheckCircle2 className="w-6 h-6" />
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-500 dark:text-gray-400">Approuvés</div>
-                    <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.completed}</div>
-                  </div>
-                </div>
-                <span className="text-gray-400 dark:text-gray-500">→</span>
-              </div>
-
-              <div
-                onClick={() => setStatusFilter('rejected')}
-                className={`bg-white dark:bg-gray-800 shadow-sm p-6 flex items-center justify-between hover:shadow-md dark:hover:shadow-black/30 transition-all cursor-pointer border-l-4 ${statusFilter === 'rejected' ? 'border-red-500 bg-red-50 dark:bg-red-900/20' : 'border-red-500'}`}
-              >
-                <div className="flex items-center space-x-4">
-                  <div className="p-3 bg-red-100 dark:bg-red-900/40 rounded-lg text-red-600 dark:text-red-400">
-                    <span className="text-xl">
-                      <AlertCircle className="w-6 h-6" />
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-500 dark:text-gray-400">Refusés</div>
-                    <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.rejected}</div>
-                  </div>
-                </div>
-                <span className="text-gray-400 dark:text-gray-500">→</span>
-              </div>
-            </div>
-
-            {/* Search and View Controls */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 mb-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500" />
-                  <input
-                    type="text"
-                    placeholder="Rechercher un dossier..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="block w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:placeholder-gray-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 text-sm"
-                  />
-                </div>
-                <div className="flex items-center space-x-2">
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="p-2.5 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors text-sm"
-                  >
-                    <option value="all">Tous</option>
-                    <option value="pending">En attente</option>
-                    <option value="completed">Terminé</option>
-                    <option value="rejected">Refusé</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden mb-6">
+              {/* Table */}
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                  <thead className="bg-gray-50 dark:bg-gray-700">
-                    <tr>
-                      <th className="px-6 py-3 text-left">
-                        <input
-                          type="checkbox"
-                          checked={selectedActions.size === currentActions.length && currentActions.length > 0}
-                          onChange={handleSelectAll}
-                          className="rounded border-gray-300 dark:border-gray-600 text-lime-600 focus:ring-lime-500"
-                        />
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-100 dark:border-gray-700">
+                      <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        Référence
                       </th>
-                      {[
-                        { key: 'dossier', label: 'Dossier N°' },
-                        { key: 'proprietaire', label: 'Propriétaire' },
-                        { key: 'dateSubmission', label: 'Date de soumission' },
-                        { key: 'etape', label: 'Étape' },
-                        { key: 'etat', label: 'État' },
-                        { key: 'ref', label: 'Réf. Délivrance' },
-                        { key: 'dateDelivrance', label: 'Date de délivrance' }
-                      ].map(({ key, label }) => (
-                        <th
-                          key={key}
-                          onClick={() => handleSort(key)}
-                          className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
-                        >
-                          <div className="flex items-center space-x-1">
-                            <span>{label}</span>
-                            {sortField === key && (
-                              <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                            )}
-                          </div>
-                        </th>
-                      ))}
-                      <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Client
+                      <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        Demandeur
                       </th>
-
+                      <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">
+                        Type
+                      </th>
+                      <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden md:table-cell">
+                        Date
+                      </th>
+                      <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        Statut
+                      </th>
+                      <th className="px-4 sm:px-6 py-3.5 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        {/* Actions */}
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                    {currentActions.map((action, index) => (
-                      <tr key={action.dossier || index} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                        <td className="px-6 py-4">
-                          <input
-                            type="checkbox"
-                            checked={selectedActions.has(action.id)}
-                            onChange={() => handleSelectAction(action.id)}
-                            className="rounded border-gray-300 dark:border-gray-600 text-lime-600 focus:ring-lime-500"
-                          />
+                  <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
+                    {filteredActions.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-6 py-12 text-center text-gray-400 dark:text-gray-500"
+                        >
+                          Aucune demande trouvée
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
-                          {action.dossier}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                          {action.proprietaire}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                          {new Date(action.dateSubmission).toLocaleDateString('fr-FR', {
-                            year: 'numeric',
-                            month: '2-digit',
-                            day: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                          {action.etape}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(action.status)}`}>
-                            {action.statusText}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                          {action.ref || '-'}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                          {action.dateDelivrance ? new Date(action.dateDelivrance).toLocaleDateString('fr-FR', {
-                            year: 'numeric',
-                            month: '2-digit',
-                            day: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          }) : '-'}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          <button className="text-gray-400 dark:text-gray-500 hover:text-lime-600 dark:hover:text-lime-400 transition-colors">
-                            <User className="w-4 h-4" />
-                          </button>
-                        </td>
-
                       </tr>
-                    ))}
+                    ) : (
+                      filteredActions.map((action) => (
+                        <tr
+                          key={action.id}
+                          className="hover:bg-gray-50/80 dark:hover:bg-gray-700/50 transition-colors"
+                        >
+                          <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
+                            <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                              {action.reference}
+                            </span>
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-gray-900 dark:text-white font-medium">
+                            {action.demandeur}
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-gray-600 dark:text-gray-300 hidden sm:table-cell">
+                            {action.type}
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-gray-600 dark:text-gray-300 hidden md:table-cell">
+                            {action.date}
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
+                            {getStatusBadge(action.status, action.statusText)}
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-right">
+                            <button className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 dark:hover:text-gray-300 transition-colors">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
-
-                {/* Pagination */}
-                <div className="bg-white dark:bg-gray-800 px-6 py-4 flex items-center justify-between border-t border-gray-200 dark:border-gray-700 rounded-b-xl">
-                  <div className="flex-1 flex justify-between sm:hidden">
-                    <button
-                      onClick={() => handlePageChange(currentPage - 1)}
-                      disabled={currentPage === 1}
-                      className="relative inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Précédent
-                    </button>
-                    <button
-                      onClick={() => handlePageChange(currentPage + 1)}
-                      disabled={currentPage === totalPages}
-                      className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Suivant
-                    </button>
-                  </div>
-                  <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm text-gray-700 dark:text-gray-300">
-                        Affichage de <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à{' '}
-                        <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredAndSortedActions.length)}</span> sur{' '}
-                        <span className="font-medium">{filteredAndSortedActions.length}</span> résultats
-                      </p>
-                    </div>
-                    <div>
-                      <nav className="relative z-0 inline-flex rounded-lg shadow-sm -space-x-px">
-                        <button
-                          onClick={() => handlePageChange(1)}
-                          disabled={currentPage === 1}
-                          className="relative inline-flex items-center px-2 py-2 rounded-l-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <ChevronsLeft className="h-5 w-5" />
-                        </button>
-                        <button
-                          onClick={() => handlePageChange(currentPage - 1)}
-                          disabled={currentPage === 1}
-                          className="relative inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <ChevronLeft className="h-5 w-5" />
-                        </button>
-                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                          const page = i + Math.max(1, currentPage - 2);
-                          if (page > totalPages) return null;
-                          return (
-                            <button
-                              key={page}
-                              onClick={() => handlePageChange(page)}
-                              className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium transition-colors ${currentPage === page
-                                  ? 'z-10 bg-lime-600 dark:bg-lime-700 border-lime-600 dark:border-lime-700 text-white hover:bg-lime-700 dark:hover:bg-lime-600'
-                                  : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-                                }`}
-                            >
-                              {page}
-                            </button>
-                          );
-                        })}
-                        <button
-                          onClick={() => handlePageChange(currentPage + 1)}
-                          disabled={currentPage === totalPages}
-                          className="relative inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <ChevronRight className="h-5 w-5" />
-                        </button>
-                        <button
-                          onClick={() => handlePageChange(totalPages)}
-                          disabled={currentPage === totalPages}
-                          className="relative inline-flex items-center px-2 py-2 rounded-r-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <ChevronsRight className="h-5 w-5" />
-                        </button>
-                      </nav>
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
 
-            {/* Actions sélectionnées */}
-            {selectedActions.size > 0 && (
-              <div className="bg-lime-50 dark:bg-lime-900/20 border border-lime-200 dark:border-lime-800 rounded-xl p-4 mb-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm font-medium text-lime-800 dark:text-lime-300">
-                      {selectedActions.size} élément(s) sélectionné(s)
-                    </span>
+            {/* ——— Cartes d'accès rapide ——— */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 ml-4 mr-4 lg:ml-20 lg:mr-20">
+              {[
+                {
+                  title: 'Alignement',
+                  description: 'Consulter les certificats et les demandes',
+                  icon: MapPin,
+                  path: '/alignements',
+                },
+                {
+                  title: 'Permis de Construire',
+                  description: 'Retrouver les autorisations de construction',
+                  icon: Building2,
+                  path: '/permis-construction',
+                },
+                {
+                  title: 'Permis de Remblayage',
+                  description: 'Accéder au registre des demandes',
+                  icon: Mountain,
+                  path: '/remblayage',
+                },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  onClick={() => navigate(card.path)}
+                  className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 text-left hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800 transition-all group"
+                >
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+                      <card.icon className="w-5 h-5" />
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-emerald-500 transition-colors" />
                   </div>
-                  <div className="flex space-x-2">
-                    <button className="px-3 py-1.5 text-sm bg-lime-600 dark:bg-lime-700 text-white rounded-lg hover:bg-lime-700 dark:hover:bg-lime-600 transition-colors">
-                      Exporter
-                    </button>
-                    <button
-                      onClick={() => setSelectedActions(new Set())}
-                      className="px-3 py-1.5 text-sm bg-gray-600 dark:bg-gray-700 text-white rounded-lg hover:bg-gray-700 dark:hover:bg-gray-600 transition-colors"
-                    >
-                      Annuler
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+                  <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">
+                    {card.title}
+                  </h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    {card.description}
+                  </p>
+                </button>
+              ))}
+            </div>
           </div>
         </main>
       </div>
