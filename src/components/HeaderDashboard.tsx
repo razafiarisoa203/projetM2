@@ -1,68 +1,183 @@
-// HeaderDashboard.jsx
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
-  ArrowLeft,
-  Menu,
-  Globe,
-  Sun,
+  Languages,
   Moon,
-  Mail,
-  Phone,
-  X,
+  Sun,
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  Menu,
+  LogOut,
   Check,
   CheckCheck,
+  X,
 } from "lucide-react";
-import { LuBellRing } from "react-icons/lu";
-import { useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
-import { citoyenService } from "../services/api/citoyenService";
 import { authService } from "../services/api/authService";
+import { citoyenService } from "../services/api/citoyenService";
 import { notificationService } from "../services/api/notificationService";
 import { useNotificationSocket } from "../hooks/useNotificationSocket";
+import { logout as ssoLogout } from "../utils/logout";
 
-export default function HeaderDashboard({
+// Libellé du fil d'Ariane selon la page
+const PAGE_LABELS = [
+  { match: ["/dashboard"], parent: "Tableau de Bord", current: "Vue d'ensemble" },
+  { match: ["/alignement-list"], parent: "Alignement", current: "Liste des alignements" },
+  { match: ["/alignment-details"], parent: "Alignement", current: "Détails" },
+  { match: ["/alignement"], parent: "Alignement", current: "Nouvelle demande" },
+  { match: ["/permis-list"], parent: "Permis de Construire", current: "Liste des permis" },
+  { match: ["/permis-details"], parent: "Permis de Construire", current: "Détails" },
+  { match: ["/permis"], parent: "Permis de Construire", current: "Nouvelle demande" },
+  { match: ["/permis-remblai"], parent: "Permis de Remblayage", current: "Registre" },
+  { match: ["/terrain"], parent: "Terrain", current: "Vue d'ensemble" },
+  { match: ["/demandeur"], parent: "Demandeur", current: "Vue d'ensemble" },
+  { match: ["/utilisateurs"], parent: "Administration", current: "Utilisateurs" },
+  { match: ["/parametres"], parent: "Administration", current: "Paramètres" },
+];
+
+const getCrumbs = (pathname) => {
+  const exact = PAGE_LABELS.find((p) => p.match.includes(pathname));
+  if (exact) return exact;
+  const prefix = PAGE_LABELS.filter((p) =>
+    p.match.some((m) => pathname.startsWith(m + "/"))
+  ).sort((a, b) => b.match[0].length - a.match[0].length)[0];
+  return prefix || { parent: "Tableau de Bord", current: "Vue d'ensemble" };
+};
+
+const getInitials = (name) =>
+  (name || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("") || "U";
+
+const formatNotifDate = (dateString) => {
+  if (!dateString) return "";
+  const s = String(dateString).trim();
+  const match = s.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/
+  );
+  if (match) {
+    const [, , month, day, hour, minute] = match;
+    return `${day}/${month} ${hour}:${minute}`;
+  }
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("fr-FR", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+};
+
+const HeaderDashboard = ({
   toggleSidebar,
+  isSidebarOpen,
   isMobile,
-  onProfileClick,
-}) {
-  const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
+}) => {
+  const { i18n } = useTranslation();
+  const { pathname } = useLocation();
+  const crumbs = getCrumbs(pathname);
 
-  const [isProfileFormOpen, setIsProfileFormOpen] = useState(false);
-  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-
-  const [currentLanguage, setCurrentLanguage] = useState(i18n.language);
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem("darkMode");
-    if (saved !== null) return saved === "true";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const [isDark, setIsDark] = useState(() => {
+    try {
+      return (
+        localStorage.getItem("theme") === "dark" ||
+        localStorage.getItem("darkMode") === "true" ||
+        document.documentElement.classList.contains("dark")
+      );
+    } catch {
+      return false;
+    }
   });
 
-  const [citizenData, setCitizenData] = useState({
-    nom: "",
-    email: "",
-    telephone: "",
-  });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [currentLanguage, setCurrentLanguage] = useState(i18n.language || "fr");
 
-  const profileRef = useRef(null);
-  const languageRef = useRef(null);
-  const notificationRef = useRef(null);
+  const menuRef = useRef(null);
+  const notifRef = useRef(null);
+  const langRef = useRef(null);
 
-  const userData = authService.getUserInfo() || {};
+  // Infos utilisateur de base + récupération citoyen
+  const rawUser = authService.getUserInfo() || {};
   const id_citizen =
-    userData?.id_citizen ||
-    userData?.citizen_id ||
-    userData?.id ||
-    null;
-  const fallbackName =
-    userData?.user_pseudo ||
-    userData?.username ||
-    [userData?.citizen_name, userData?.citizen_lastname]
-      .filter(Boolean)
-      .join(" ");
+    rawUser?.id_citizen || rawUser?.citizen_id || rawUser?.id || null;
+  const baseEmail =
+    rawUser?.user_email || rawUser?.email || rawUser?.mail || "";
+  const fallbackName = useMemo(
+    () =>
+      [rawUser?.prenom, rawUser?.nom].filter(Boolean).join(" ") ||
+      rawUser?.user_pseudo ||
+      rawUser?.username ||
+      rawUser?.name ||
+      rawUser?.nom_complet ||
+      [rawUser?.citizen_name, rawUser?.citizen_lastname]
+        .filter(Boolean)
+        .join(" ") ||
+      "Utilisateur",
+    [
+      rawUser?.prenom,
+      rawUser?.nom,
+      rawUser?.user_pseudo,
+      rawUser?.username,
+      rawUser?.name,
+      rawUser?.nom_complet,
+      rawUser?.citizen_name,
+      rawUser?.citizen_lastname,
+    ]
+  );
 
-  // ✅ Polling auto toutes les 8 secondes (plus de refresh manuel)
+  const [profileInfo, setProfileInfo] = useState({
+    fullName: fallbackName,
+    email: baseEmail,
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCitizen = async () => {
+      if (!id_citizen) {
+        if (isMounted) {
+          setProfileInfo({ fullName: fallbackName, email: baseEmail });
+        }
+        return;
+      }
+
+      try {
+        const data = await citoyenService.getCitizenData(id_citizen);
+        if (isMounted) {
+          const citizenFullName =
+            [data?.citizen_lastname, data?.citizen_name]
+              .filter(Boolean)
+              .join(" ")
+              .trim() || fallbackName;
+          setProfileInfo({
+            fullName: citizenFullName,
+            email: data?.email || data?.user_email || baseEmail,
+          });
+        }
+      } catch (error) {
+        console.error("Erreur chargement profil:", error);
+        if (isMounted) {
+          setProfileInfo({ fullName: fallbackName, email: baseEmail });
+        }
+      }
+    };
+
+    loadCitizen();
+    return () => {
+      isMounted = false;
+    };
+  }, [id_citizen, fallbackName, baseEmail]);
+
+  // Notifications (polling auto toutes les 8s)
   const {
     notifications,
     unreadCount,
@@ -71,15 +186,11 @@ export default function HeaderDashboard({
     refetch,
   } = useNotificationSocket(id_citizen, 8000);
 
-  // Toujours "connecté" côté polling REST
-  const isConnected = Boolean(id_citizen);
-
-  // 🔹 Actions notifications
   const handleMarkAsRead = async (id) => {
     try {
       await markAsRead(id);
     } catch (error) {
-      console.error("Erreur lors du marquage comme lu:", error);
+      console.error("Erreur marquage notification comme lue:", error);
     }
   };
 
@@ -87,10 +198,7 @@ export default function HeaderDashboard({
     try {
       await markAllAsRead();
     } catch (error) {
-      console.error(
-        "Erreur lors du marquage de toutes les notifications comme lues:",
-        error
-      );
+      console.error("Erreur marquage toutes notifications comme lues:", error);
     }
   };
 
@@ -101,305 +209,200 @@ export default function HeaderDashboard({
         await notificationService.deleteNotification(id);
       }
     } catch (error) {
-      console.error("Erreur lors de la suppression de la notification:", error);
+      console.error("Erreur suppression notification:", error);
     } finally {
       refetch?.();
     }
   };
 
-  // 🔹 Thème
-  const toggleDarkMode = () => {
-    setDarkMode((prev) => !prev);
-  };
-
+  // Mode sombre
   useEffect(() => {
-    localStorage.setItem("darkMode", darkMode);
-    if (darkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
+    document.documentElement.classList.toggle("dark", isDark);
+    try {
+      localStorage.setItem("theme", isDark ? "dark" : "light");
+      localStorage.setItem("darkMode", String(isDark));
+    } catch {
+      /* ignore */
     }
-  }, [darkMode]);
+  }, [isDark]);
 
-  // 🔹 Langue
-  const changeLanguage = (lng) => {
-    i18n.changeLanguage(lng);
-    setIsLanguageOpen(false);
-  };
-
+  // Langue
   useEffect(() => {
-    const handleLanguageChange = (lng) => setCurrentLanguage(lng);
-    i18n.on("languageChanged", handleLanguageChange);
-    return () => i18n.off("languageChanged", handleLanguageChange);
+    const onLangChanged = (lng) => setCurrentLanguage(lng || "fr");
+    i18n.on("languageChanged", onLangChanged);
+    return () => i18n.off("languageChanged", onLangChanged);
   }, [i18n]);
 
-  // 🔹 Données citoyen
+  const handleChangeLanguage = (lng) => {
+    i18n.changeLanguage(lng);
+    setCurrentLanguage(lng);
+    setLangOpen(false);
+  };
+
+  const normalizedLang = (currentLanguage || "fr").split("-")[0].toLowerCase();
+
+  // Fermer les menus au clic extérieur
   useEffect(() => {
-    let isMounted = true;
-    const fetchCitizenData = async () => {
-      const email = userData?.user_email || userData?.email || "";
-      const telephone = userData?.user_phone || userData?.phone_number || "";
-
-      if (!id_citizen) {
-        if (isMounted) {
-          setCitizenData({
-            nom: fallbackName || "Utilisateur",
-            email,
-            telephone,
-          });
-        }
-        return;
+    const onClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
       }
-
-      try {
-        const data = await citoyenService.getCitizenData(id_citizen);
-        if (isMounted) {
-          const formattedNom =
-            `${data?.citizen_lastname || ""} ${data?.citizen_name || ""}`.trim() ||
-            fallbackName ||
-            "Utilisateur";
-          setCitizenData({ nom: formattedNom, email, telephone });
-        }
-      } catch (error) {
-        console.error("Erreur lors du chargement des données citoyen:", error);
-        if (isMounted) {
-          setCitizenData({
-            nom: fallbackName || "Utilisateur",
-            email,
-            telephone,
-          });
-        }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+      if (langRef.current && !langRef.current.contains(e.target)) {
+        setLangOpen(false);
       }
     };
-
-    fetchCitizenData();
-    return () => {
-      isMounted = false;
-    };
-  }, [
-    id_citizen,
-    fallbackName,
-    userData?.user_email,
-    userData?.email,
-    userData?.user_phone,
-    userData?.phone_number,
-  ]);
-
-  // 🔹 Clic extérieur
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (profileRef.current && !profileRef.current.contains(event.target)) {
-        setIsProfileFormOpen(false);
-      }
-      if (languageRef.current && !languageRef.current.contains(event.target)) {
-        setIsLanguageOpen(false);
-      }
-      if (
-        notificationRef.current &&
-        !notificationRef.current.contains(event.target)
-      ) {
-        setIsNotificationsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const toggleProfileMenu = () => {
-    setIsProfileFormOpen((prev) => !prev);
-    setIsLanguageOpen(false);
-    setIsNotificationsOpen(false);
-    if (onProfileClick) onProfileClick();
-  };
-
-  const toggleNotificationsMenu = () => {
-    setIsNotificationsOpen((prev) => !prev);
-    setIsProfileFormOpen(false);
-    setIsLanguageOpen(false);
-    // Rafraîchir dès l'ouverture du menu
-    if (!isNotificationsOpen) refetch?.();
-  };
-
-  const toggleLanguageMenu = () => {
-    setIsLanguageOpen((prev) => !prev);
-    setIsProfileFormOpen(false);
-    setIsNotificationsOpen(false);
-  };
-
-  const getInitials = (name) => {
-    if (!name) return "U";
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    return words.length > 1
-      ? `${words[0][0]}${words[1][0]}`.toUpperCase()
-      : name.slice(0, 2).toUpperCase();
-  };
-
-  /** Affiche createdAt API sans conversion de fuseau */
-  const formatNotifDate = (dateString) => {
-    if (!dateString) return "";
-
-    const s = String(dateString).trim();
-    const match = s.match(
-      /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/
-    );
-
-    if (match) {
-      const [, , month, day, hour, minute] = match;
-      return `${day}/${month} ${hour}:${minute}`;
+  const handleLogout = async () => {
+    try {
+      await ssoLogout();
+    } catch (error) {
+      console.error("Erreur de déconnexion :", error);
     }
-
-    const d = new Date(s);
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleString("fr-FR", {
-      timeZone: "UTC",
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
   };
+
+  const iconBtn =
+    "relative p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors";
 
   return (
-    <header className="fixed top-0 left-0 w-full bg-green-50/95 dark:bg-gray-900/95 backdrop-blur-sm border-b border-green-100 dark:border-gray-700 text-gray-800 dark:text-gray-100 flex items-center justify-between px-4 h-16 z-50 shadow-sm dark:shadow-black/30 transition-colors duration-300">
-      {/* Gauche */}
-      <div className="flex items-center space-x-3">
-        {isMobile ? (
+    <header className="fixed top-0 right-0 left-0 lg:left-64 h-[72px] bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between px-4 sm:px-8 z-30">
+      {/* Gauche : menu mobile + fil d'Ariane */}
+      <div className="flex items-center gap-3 min-w-0">
+        {isMobile && (
           <button
+            type="button"
             onClick={toggleSidebar}
-            className="p-2 rounded-full hover:bg-green-200/80 dark:hover:bg-gray-700 transition-colors"
-            aria-label="Menu"
+            aria-label={isSidebarOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            className={iconBtn}
           >
-            <Menu size={22} className="text-gray-800 dark:text-white" />
-          </button>
-        ) : (
-          <button
-            onClick={() => navigate("/")}
-            className="p-2 rounded-full hover:bg-green-200/80 dark:hover:bg-gray-700 transition-colors"
-            aria-label="Retour à l'accueil"
-          >
-            <ArrowLeft size={22} className="text-gray-800 dark:text-white" />
+            <Menu className="w-5 h-5" />
           </button>
         )}
+
+        <nav className="flex items-center gap-2 text-sm min-w-0" aria-label="Breadcrumb">
+          <Link
+            to="/dashboard"
+            className="font-medium text-gray-900 dark:text-white hover:text-[#269745] transition-colors truncate"
+          >
+            Tableau de Bord
+          </Link>
+          {pathname !== "/dashboard" && crumbs.parent !== "Tableau de Bord" && (
+            <>
+              <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
+              <span className="text-gray-900 dark:text-white truncate hidden sm:inline">
+                {crumbs.parent}
+              </span>
+            </>
+          )}
+          <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
+          <span className="text-gray-500 dark:text-gray-400 truncate">{crumbs.current}</span>
+        </nav>
       </div>
 
-      {/* Droite */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        {/* Profile */}
-        <div className="relative" ref={profileRef}>
+      {/* Droite : actions + profil */}
+      <div className="flex items-center gap-1 sm:gap-2">
+        {/* Langue */}
+        <div className="relative" ref={langRef}>
           <button
-            onClick={toggleProfileMenu}
-            className="flex items-center gap-2.5 rounded-full bg-green-100/80 dark:bg-gray-800 hover:bg-green-200/80 dark:hover:bg-gray-700 transition-all duration-200 border border-green-200/60 dark:border-gray-600 pl-1.5 pr-3 py-1.5 group"
+            type="button"
+            onClick={() => {
+              setLangOpen((o) => !o);
+              setNotifOpen(false);
+              setMenuOpen(false);
+            }}
+            title="Langue"
+            aria-label="Changer de langue"
+            aria-expanded={langOpen}
+            className={`${iconBtn} flex items-center gap-1`}
           >
-            <div className="w-9 h-9 flex items-center justify-center rounded-full bg-gradient-to-br from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 text-white text-sm font-semibold shadow-sm ring-2 ring-white/30 dark:ring-gray-900/50 group-hover:scale-105 transition-transform">
-              {getInitials(citizenData.nom)}
-            </div>
-            <div className="hidden sm:block text-left min-w-0">
-              <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate max-w-[140px]">
-                {citizenData.nom || "Utilisateur"}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[140px]">
-                {citizenData.email || "—"}
-              </p>
-            </div>
+            <Languages className="w-5 h-5" />
+            <span className="text-xs font-semibold uppercase">{normalizedLang}</span>
           </button>
 
-          {isProfileFormOpen && (
-            <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-gray-800 rounded-xl shadow-xl dark:shadow-black/50 border border-gray-200/80 dark:border-gray-700 overflow-hidden animate-in fade-in zoom-in-95 duration-150 z-50">
-              <div className="bg-gradient-to-r from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 flex items-center justify-center rounded-full bg-white/20 backdrop-blur-sm text-white text-lg font-bold ring-2 ring-white/40">
-                    {getInitials(citizenData.nom)}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-base font-semibold text-white truncate">
-                      {citizenData.nom || "Utilisateur"}
-                    </h3>
-                    <p className="text-sm text-green-100/90 truncate">Citoyen</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-4 py-3 space-y-2.5">
-                <div className="flex items-center gap-3 text-sm">
-                  <div className="w-8 h-8 rounded-lg bg-green-50 dark:bg-gray-700/60 flex items-center justify-center shrink-0">
-                    <Mail className="w-4 h-4 text-green-600 dark:text-green-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Email
-                    </p>
-                    <p className="font-medium text-gray-800 dark:text-gray-100 truncate">
-                      {citizenData.email || "—"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 text-sm">
-                  <div className="w-8 h-8 rounded-lg bg-green-50 dark:bg-gray-700/60 flex items-center justify-center shrink-0">
-                    <Phone className="w-4 h-4 text-green-600 dark:text-green-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Téléphone
-                    </p>
-                    <p className="font-medium text-gray-800 dark:text-gray-100 truncate">
-                      {citizenData.telephone || "—"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-t border-gray-100 dark:border-gray-700 px-3 py-3">
-                <button
-                  onClick={() => setIsProfileFormOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  Fermer
-                </button>
-              </div>
+          {langOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-2 w-36 rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-lg py-1 z-50"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleChangeLanguage("fr")}
+                className={`w-full px-4 py-2 text-sm text-left transition-colors ${
+                  normalizedLang === "fr"
+                    ? "bg-emerald-50 dark:bg-emerald-900/30 text-[#269745] dark:text-emerald-400 font-medium"
+                    : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                }`}
+              >
+                Français
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleChangeLanguage("mg")}
+                className={`w-full px-4 py-2 text-sm text-left transition-colors ${
+                  normalizedLang === "mg"
+                    ? "bg-emerald-50 dark:bg-emerald-900/30 text-[#269745] dark:text-emerald-400 font-medium"
+                    : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                }`}
+              >
+                Malagasy
+              </button>
             </div>
           )}
         </div>
 
+        {/* Thème */}
+        <button
+          type="button"
+          onClick={() => setIsDark((d) => !d)}
+          title={isDark ? "Mode clair" : "Mode sombre"}
+          aria-label="Changer de thème"
+          className={iconBtn}
+        >
+          {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+        </button>
+
         {/* Notifications */}
-        <div className="relative" ref={notificationRef}>
+        <div className="relative" ref={notifRef}>
           <button
-            onClick={toggleNotificationsMenu}
-            className="p-2.5 text-gray-700 dark:text-gray-200 hover:bg-green-200/70 dark:hover:bg-gray-700 rounded-full transition-colors relative"
+            type="button"
+            onClick={() => {
+              const next = !notifOpen;
+              setNotifOpen(next);
+              setMenuOpen(false);
+              setLangOpen(false);
+              if (next) refetch?.();
+            }}
+            title="Notifications"
             aria-label="Notifications"
+            aria-expanded={notifOpen}
+            className={iconBtn}
           >
-            <LuBellRing className="w-5 h-5" />
+            <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 bg-red-500 text-white text-[10px] font-bold h-4 min-w-4 px-1 rounded-full flex items-center justify-center animate-pulse">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-semibold flex items-center justify-center">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
           </button>
 
-          {isNotificationsOpen && (
-            <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white dark:bg-gray-800 rounded-xl shadow-xl dark:shadow-black/50 border border-gray-200/80 dark:border-gray-700 overflow-hidden z-50">
+          {notifOpen && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-lg overflow-hidden z-50">
               <div className="flex items-center justify-between px-4 py-3 bg-gray-50 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-sm text-gray-800 dark:text-gray-100">
-                    Notifications
-                  </h3>
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      isConnected ? "bg-green-500" : "bg-red-500"
-                    }`}
-                    title={
-                      isConnected
-                        ? "Mise à jour auto active"
-                        : "Utilisateur non identifié"
-                    }
-                  />
-                </div>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+                  Notifications
+                </h3>
                 {unreadCount > 0 && (
                   <button
+                    type="button"
                     onClick={handleMarkAllRead}
-                    className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 hover:underline font-medium"
+                    className="flex items-center gap-1 text-xs text-[#269745] dark:text-emerald-400 hover:underline font-medium"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                     Tout marquer comme lu
@@ -408,45 +411,45 @@ export default function HeaderDashboard({
               </div>
 
               <div className="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/50">
-                {notifications.length === 0 ? (
+                {!notifications || notifications.length === 0 ? (
                   <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
                     Aucune notification
                   </div>
                 ) : (
                   notifications.map((notif, index) => (
                     <div
-                      key={notif.id || `notif-${index}`}
+                      key={notif.id ?? notif._id ?? `notif-${index}`}
                       className={`p-3.5 text-left transition-colors flex items-start gap-2 ${
                         notif.isRead
                           ? "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300"
-                          : "bg-green-50/60 dark:bg-gray-700/40 text-gray-900 dark:text-gray-100 font-medium"
+                          : "bg-emerald-50/50 dark:bg-gray-700/40 text-gray-900 dark:text-gray-100 font-medium"
                       }`}
                     >
                       <div className="flex-1 min-w-0">
                         <p className="text-sm leading-snug break-words">
                           {notif.message}
                         </p>
-                        <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-1">
-                          {notif.createdAt
-                            ? formatNotifDate(notif.createdAt)
-                            : ""}
-                        </span>
+                        {notif.createdAt && (
+                          <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-1">
+                            {formatNotifDate(notif.createdAt)}
+                          </span>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0 self-start">
+                      <div className="flex items-center gap-1 shrink-0">
                         {!notif.isRead && (
                           <button
+                            type="button"
                             onClick={() => handleMarkAsRead(notif.id)}
                             title="Marquer comme lu"
-                            className="p-1 hover:bg-green-200/50 dark:hover:bg-gray-600 rounded-full text-green-600 dark:text-green-400 transition-colors"
+                            className="p-1 hover:bg-emerald-100 dark:hover:bg-gray-600 rounded-full text-[#269745] dark:text-emerald-400 transition-colors"
                           >
                             <Check className="w-4 h-4" />
                           </button>
                         )}
                         <button
-                          onClick={(e) =>
-                            handleDeleteNotification(notif.id, e)
-                          }
+                          type="button"
+                          onClick={(e) => handleDeleteNotification(notif.id, e)}
                           title="Supprimer la notification"
                           className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-full text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                         >
@@ -461,58 +464,64 @@ export default function HeaderDashboard({
           )}
         </div>
 
-        {/* Dark mode */}
-        <button
-          onClick={toggleDarkMode}
-          className="p-2.5 text-gray-700 dark:text-gray-200 hover:bg-green-200/70 dark:hover:bg-gray-700 rounded-full transition-colors"
-          aria-label={
-            darkMode ? "Désactiver le mode sombre" : "Activer le mode sombre"
-          }
-        >
-          {darkMode ? (
-            <Sun className="w-5 h-5" />
-          ) : (
-            <Moon className="w-5 h-5" />
-          )}
-        </button>
+        <div className="hidden sm:block mx-2 h-9 w-px bg-gray-200 dark:bg-gray-700" />
 
-        {/* Langue */}
-        <div className="relative" ref={languageRef}>
+        {/* Profil */}
+        <div className="relative" ref={menuRef}>
           <button
-            onClick={toggleLanguageMenu}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-gray-800 dark:text-white bg-green-100/80 dark:bg-gray-800 hover:bg-green-200/80 dark:hover:bg-gray-700 rounded-full transition-colors border border-green-200/60 dark:border-gray-600"
+            type="button"
+            onClick={() => {
+              setMenuOpen((o) => !o);
+              setNotifOpen(false);
+              setLangOpen(false);
+            }}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            className="flex items-center gap-3 rounded-xl pl-1 pr-1 py-1 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
           >
-            <Globe className="w-4 h-4" />
-            <span>
-              {currentLanguage === "fr"
-                ? "FR"
-                : currentLanguage === "mg"
-                ? "MG"
-                : currentLanguage.split("-")[0].toUpperCase()}
-            </span>
+            <div className="hidden sm:block text-right leading-tight">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                {profileInfo.fullName}
+              </p>
+              {profileInfo.email && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {profileInfo.email}
+                </p>
+              )}
+            </div>
+            <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-900/40 text-[#269745] dark:text-emerald-400 flex items-center justify-center text-sm font-semibold">
+              {getInitials(profileInfo.fullName)}
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-gray-500 transition-transform ${
+                menuOpen ? "rotate-180" : ""
+              }`}
+            />
           </button>
 
-          {isLanguageOpen && (
-            <div className="absolute right-0 mt-2 w-32 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg shadow-lg dark:shadow-black/40 py-1 z-50 overflow-hidden">
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-lg py-1 z-50"
+            >
+              <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 sm:hidden">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {profileInfo.fullName}
+                </p>
+                {profileInfo.email && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {profileInfo.email}
+                  </p>
+                )}
+              </div>
               <button
-                onClick={() => changeLanguage("fr")}
-                className={`block w-full px-4 py-2.5 text-sm text-left transition-colors ${
-                  currentLanguage === "fr"
-                    ? "bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-medium"
-                    : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                }`}
+                type="button"
+                role="menuitem"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
               >
-                Français
-              </button>
-              <button
-                onClick={() => changeLanguage("mg")}
-                className={`block w-full px-4 py-2.5 text-sm text-left transition-colors ${
-                  currentLanguage === "mg"
-                    ? "bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-medium"
-                    : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                }`}
-              >
-                Malagasy
+                <LogOut className="w-4 h-4" />
+                Déconnexion
               </button>
             </div>
           )}
@@ -520,4 +529,6 @@ export default function HeaderDashboard({
       </div>
     </header>
   );
-}
+};
+
+export default HeaderDashboard;

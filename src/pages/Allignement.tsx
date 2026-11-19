@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { Check, ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Swal from "sweetalert2";
 import { useFormData } from '../hooks/useFormData';
@@ -15,7 +15,8 @@ import {
   getAlignmentReference,
 } from '../utils/alignmentNotifications';
 
-import Sidebar from '../components/alignements/Sidebar';
+import AppSidebar from '../components/Sidebar';
+import HeaderDashboard from '../components/HeaderDashboard';
 import Step1Implantation from '../components/alignements/Step1Implantation';
 import Step2Demandeur from '../components/alignements/Step2Demandeur';
 import Step3Proprietaire from '../components/alignements/Step3Proprietaire';
@@ -99,6 +100,20 @@ function Allignement() {
   const [userDataLoaded, setUserDataLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener("resize", handleResize);
+    handleResize();
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const toggleSidebar = () => {
+    if (isMobile) setIsSidebarOpen((prev) => !prev);
+  };
 
   // Identification de l'utilisateur connecté
   const currentUserId = authService.getUserId();
@@ -299,7 +314,7 @@ function Allignement() {
     }
   };
 
-   const sendSubmissionNotifications = async (reference) => {
+  const sendSubmissionNotifications = async (reference) => {
     const applicantEmail = userData?.user_email || formData.email_proprietaire;
     const fullName =
       `${formData.prenoms || ""} ${formData.nom || ""}`.trim() || "un citoyen";
@@ -331,6 +346,7 @@ function Allignement() {
         (processorResult.value?.notified || 0) > 0,
     };
   };
+
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setSubmitMessage('');
@@ -511,68 +527,101 @@ function Allignement() {
   // ============================================================
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-300">
+      <AppSidebar
+        isSidebarOpen={isSidebarOpen}
+        toggleSidebar={toggleSidebar}
+        isMobile={isMobile}
+      />
 
-      <div className="max-w-6xl mx-auto p-6">
+      {isMobile && isSidebarOpen && (
+        <div
+          onClick={toggleSidebar}
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+        />
+      )}
 
-        <div className="bg-white rounded-lg shadow-sm">
+      <div className="lg:ml-64 flex-1 min-w-0 flex flex-col">
+        <HeaderDashboard
+          toggleSidebar={toggleSidebar}
+          isSidebarOpen={isSidebarOpen}
+          isMobile={isMobile}
+        />
 
-          {/* ==================================================
-              BOUTON RETOUR
-          ================================================== */}
+        <main className="flex-1 pt-[72px]">
+          <div className="px-4 sm:px-8 lg:px-10 py-5 space-y-4">
+            {/* ——— En-tête compact + Quitter le parcours ——— */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+                {t('alignment.soumettre_dossier')}
+              </h1>
 
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="bg-gray-300 absolute top-5 left-5 p-2 rounded-md hover:bg-gray-400 transition"
-            title="Retour à la liste des alignements"
-          >
-            <ArrowLeft className="text-gray-800 w-5 h-5" />
-          </button>
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-medium border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 text-gray-500" />
+                <span>Quitter le parcours</span>
+              </button>
+            </div>
 
-          {/* ==================================================
-              TITRE
-          ================================================== */}
+            {/* ——— Barre d'étapes compacte en haut (sans scroll horizontal) ——— */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 px-4 py-3">
+              <ol className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                {steps.map((step, index) => {
+                  const isCurrent = currentStep === step.number;
+                  const isCompleted = currentStep > step.number;
+                  const isClickable = step.number === 1 || terrainVerified;
 
-          <div className="text-center py-8 border-transparent">
-            <h2 className="text-2xl font-semibold text-gray-800">
-              {t('alignment.soumettre_dossier')}
-            </h2>
+                  return (
+                    <li key={step.number} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleStepClick(step.number)}
+                        disabled={!isClickable}
+                        className={`flex items-center gap-2 text-left transition-colors ${
+                          isClickable ? "cursor-pointer" : "cursor-not-allowed opacity-50"
+                        }`}
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
+                            isCurrent
+                              ? "bg-[#269745] text-white"
+                              : isCompleted
+                              ? "bg-emerald-50 dark:bg-emerald-900/40 text-[#269745] dark:text-emerald-400 border border-[#269745]/40"
+                              : "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
+                          }`}
+                        >
+                          {isCompleted ? <Check className="w-3.5 h-3.5" /> : step.number}
+                        </span>
+                        <span
+                          className={`text-xs font-medium ${
+                            isCurrent
+                              ? "text-gray-900 dark:text-white font-semibold"
+                              : "text-gray-500 dark:text-gray-400"
+                          }`}
+                        >
+                          {step.title}
+                        </span>
+                      </button>
 
-          </div>
+                      {index < steps.length - 1 && (
+                        <span className="hidden xl:inline-block w-4 h-px bg-gray-200 dark:bg-gray-700 ml-1" />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
 
-          {/* ==================================================
-              CONTENU
-          ================================================== */}
-
-          <div className="flex">
-
-            {/* =================================================
-                SIDEBAR
-            ================================================= */}
-
-            <Sidebar
-              steps={steps}
-              currentStep={currentStep}
-              handleStepClick={handleStepClick}
-            />
-
-            {/* =================================================
-                FORMULAIRE
-            ================================================= */}
-
-            <div className="flex-1 p-9">
-
-              <div className="max-w-md">
-
+            {/* ——— Carte du formulaire ——— */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 p-5 sm:p-6">
+              <div className="max-w-3xl">
                 {/* MESSAGE */}
-                <MessageDisplay
-                  submitMessage={submitMessage}
-                />
+                <MessageDisplay submitMessage={submitMessage} />
 
-                {/* =================================================
-                    ÉTAPE 1 — Identité du terrain
-                ================================================= */}
-
+                {/* ÉTAPE 1 — Identité du terrain */}
                 {currentStep === 1 && (
                   <Step4Terrain
                     statutTerrain={statutTerrain}
@@ -585,10 +634,7 @@ function Allignement() {
                   />
                 )}
 
-                {/* =================================================
-                    ÉTAPE 2 — Choix d'implantation
-                ================================================= */}
-
+                {/* ÉTAPE 2 — Choix d'implantation */}
                 {currentStep === 2 && (
                   <Step1Implantation
                     regions={regions}
@@ -600,10 +646,7 @@ function Allignement() {
                   />
                 )}
 
-                {/* =================================================
-                    ÉTAPE 3 — Renseignement demandeur
-                ================================================= */}
-
+                {/* ÉTAPE 3 — Renseignement demandeur */}
                 {currentStep === 3 && (
                   <Step2Demandeur
                     statutProprietaire={statutProprietaire}
@@ -619,10 +662,7 @@ function Allignement() {
                   />
                 )}
 
-                {/* =================================================
-                    ÉTAPE 4 — Coordonnées propriétaire
-                ================================================= */}
-
+                {/* ÉTAPE 4 — Coordonnées propriétaire */}
                 {currentStep === 4 && (
                   <Step3Proprietaire
                     formData={formData}
@@ -630,10 +670,7 @@ function Allignement() {
                   />
                 )}
 
-                {/* =================================================
-                    ÉTAPE 5 — Documents administratifs
-                ================================================= */}
-
+                {/* ÉTAPE 5 — Documents administratifs */}
                 {currentStep === 5 && (
                   <Step6Documents
                     files={files}
@@ -644,11 +681,8 @@ function Allignement() {
                   />
                 )}
 
-                {/* =================================================
-                    BOUTONS DE NAVIGATION
-                ================================================= */}
-
-                                <NavigationButtons
+                {/* BOUTONS DE NAVIGATION */}
+                <NavigationButtons
                   currentStep={currentStep}
                   setCurrentStep={setCurrentStep}
                   handleNext={handleNext}
@@ -658,11 +692,10 @@ function Allignement() {
                   selectedCommune={selectedCommune}
                   terrainVerified={terrainVerified}
                 />
-
               </div>
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );
