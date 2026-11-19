@@ -20,26 +20,29 @@ const PrescriptionUrbanisme = () => {
   }, []);
 
   const toggleSidebar = () => {
-    setIsSidebarOpen((prev) => !prev);
+    if (isMobile) {
+      setIsSidebarOpen(prev => !prev);
+    }
   };
 
   return (
     <div className="min-h-screen bg-green-50 dark:bg-gray-900 flex">
-      <Sidebar
-        isSidebarOpen={isSidebarOpen}
-        toggleSidebar={toggleSidebar}
+      <Sidebar 
+        isSidebarOpen={isSidebarOpen} 
+        toggleSidebar={toggleSidebar} 
+        isMobile={isMobile} 
       />
 
-      {/* Overlay */}
-      {isSidebarOpen && (
+      {/* Overlay mobile */}
+      {isMobile && isSidebarOpen && (
         <div
           onClick={toggleSidebar}
-          className="fixed inset-0 bg-black/40 z-30"
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
           style={{ pointerEvents: 'all' }}
         />
       )}
 
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
         <HeaderDashboard 
           toggleSidebar={toggleSidebar} 
           isSidebarOpen={isSidebarOpen} 

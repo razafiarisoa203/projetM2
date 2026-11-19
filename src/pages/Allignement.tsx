@@ -87,6 +87,7 @@ function Allignement() {
   const { files, isUploadingFile, fileInputRef, uploadFile, clearFiles, setFiles } = useFileUpload();
   const [statutTerrain, setStatutTerrain] = useState('titre');
   const [currentStep, setCurrentStep] = useState(1);
+  const [terrainVerified, setTerrainVerified] = useState(false);
   const [statutProprietaire, setStatutProprietaire] = useState('particulier');
   const [qualiteDemandeur, setQualiteDemandeur] = useState('proprietaire');
   const { formData, setFormData, handleInputChange, updateFormData } = useFormData(INITIAL_FORM_DATA);
@@ -233,21 +234,26 @@ function Allignement() {
   const handleNext = () => {
     switch (currentStep) {
       case 1:
-        if (
-          selectedRegion &&
-          selectedCommune
-        ) {
+        // Étape 1 = Identité terrain : uniquement si terrain vérifié / disponible
+        if (terrainVerified) {
           setCurrentStep(currentStep + 1);
         }
         break;
 
       case 2:
-        if (validatePersonalForm()) {
+        // Étape 2 = Choix implantation
+        if (selectedRegion && selectedCommune) {
           setCurrentStep(currentStep + 1);
         }
         break;
 
       case 3:
+        // Étape 3 = Renseignement demandeur
+        if (validatePersonalForm()) {
+          setCurrentStep(currentStep + 1);
+        }
+        break;
+
       case 4:
       case 5:
         setCurrentStep(currentStep + 1);
@@ -259,6 +265,10 @@ function Allignement() {
   };
 
   const handleStepClick = (stepNumber) => {
+    // Empêcher d'aller aux étapes suivantes si le terrain n'est pas vérifié
+    if (stepNumber > 1 && !terrainVerified) {
+      return;
+    }
     setCurrentStep(stepNumber);
   };
 
@@ -489,10 +499,10 @@ function Allignement() {
   // ============================================================
 
   const steps = [
-    { number: 1, title: t('alignment.choix_implantation'), active: true },
-    { number: 2, title: t('alignment.renseignement_demandeur'), active: false },
-    { number: 3, title: t('alignment.coordonnees_proprietaire'), active: false },
-    { number: 4, title: t('alignment.identite_terrain'), active: false },
+    { number: 1, title: t('alignment.identite_terrain'), active: true },
+    { number: 2, title: t('alignment.choix_implantation'), active: false },
+    { number: 3, title: t('alignment.renseignement_demandeur'), active: false },
+    { number: 4, title: t('alignment.coordonnees_proprietaire'), active: false },
     { number: 5, title: t('alignment.documents_administratifs'), active: false },
   ];
 
@@ -560,114 +570,76 @@ function Allignement() {
                 />
 
                 {/* =================================================
-                    ÉTAPE 1
+                    ÉTAPE 1 — Identité du terrain
                 ================================================= */}
 
                 {currentStep === 1 && (
-                  <Step1Implantation
-                    regions={regions}
-                    communes={communes}
-                    selectedRegion={
-                      selectedRegion
-                    }
-                    selectedCommune={
-                      selectedCommune
-                    }
-                    setSelectedRegion={
-                      setSelectedRegion
-                    }
-                    setSelectedCommune={
-                      setSelectedCommune
-                    }
+                  <Step4Terrain
+                    statutTerrain={statutTerrain}
+                    setStatutTerrain={setStatutTerrain}
+                    formData={formData}
+                    setFormData={setFormData}
+                    handleInputChange={handleInputChange}
+                    terrainVerified={terrainVerified}
+                    setTerrainVerified={setTerrainVerified}
                   />
                 )}
 
                 {/* =================================================
-                    ÉTAPE 2
+                    ÉTAPE 2 — Choix d'implantation
                 ================================================= */}
 
                 {currentStep === 2 && (
-                  <Step2Demandeur
-                    statutProprietaire={
-                      statutProprietaire
-                    }
-                    setStatutProprietaire={
-                      setStatutProprietaire
-                    }
-                    qualiteDemandeur={
-                      qualiteDemandeur
-                    }
-                    setQualiteDemandeur={
-                      setQualiteDemandeur
-                    }
-                    formData={formData}
-                    handleInputChange={
-                      handleInputChange
-                    }
-                    isLoadingUserData={
-                      isLoadingUserData
-                    }
-                    userDataLoaded={
-                      userDataLoaded
-                    }
-                    resetFormData={
-                      resetFormData
-                    }
-                    loadUserData={
-                      loadUserData
-                    }
+                  <Step1Implantation
+                    regions={regions}
+                    communes={communes}
+                    selectedRegion={selectedRegion}
+                    selectedCommune={selectedCommune}
+                    setSelectedRegion={setSelectedRegion}
+                    setSelectedCommune={setSelectedCommune}
                   />
                 )}
 
                 {/* =================================================
-                    ÉTAPE 3
+                    ÉTAPE 3 — Renseignement demandeur
                 ================================================= */}
 
                 {currentStep === 3 && (
-                  <Step3Proprietaire
+                  <Step2Demandeur
+                    statutProprietaire={statutProprietaire}
+                    setStatutProprietaire={setStatutProprietaire}
+                    qualiteDemandeur={qualiteDemandeur}
+                    setQualiteDemandeur={setQualiteDemandeur}
                     formData={formData}
-                    handleInputChange={
-                      handleInputChange
-                    }
+                    handleInputChange={handleInputChange}
+                    isLoadingUserData={isLoadingUserData}
+                    userDataLoaded={userDataLoaded}
+                    resetFormData={resetFormData}
+                    loadUserData={loadUserData}
                   />
                 )}
 
                 {/* =================================================
-                    ÉTAPE 4
+                    ÉTAPE 4 — Coordonnées propriétaire
                 ================================================= */}
 
                 {currentStep === 4 && (
-                  <Step4Terrain
-                    statutTerrain={
-                      statutTerrain
-                    }
-                    setStatutTerrain={
-                      setStatutTerrain
-                    }
+                  <Step3Proprietaire
                     formData={formData}
-                    setFormData={setFormData}
-                    handleInputChange={
-                      handleInputChange
-                    }
+                    handleInputChange={handleInputChange}
                   />
                 )}
 
                 {/* =================================================
-                    ÉTAPE 5
+                    ÉTAPE 5 — Documents administratifs
                 ================================================= */}
 
                 {currentStep === 5 && (
                   <Step6Documents
                     files={files}
-                    isUploadingFile={
-                      isUploadingFile
-                    }
-                    fileInputRef={
-                      fileInputRef
-                    }
-                    handleFileUpload={
-                      handleFileUpload
-                    }
+                    isUploadingFile={isUploadingFile}
+                    fileInputRef={fileInputRef}
+                    handleFileUpload={handleFileUpload}
                     setFiles={setFiles}
                   />
                 )}
@@ -676,24 +648,15 @@ function Allignement() {
                     BOUTONS DE NAVIGATION
                 ================================================= */}
 
-                <NavigationButtons
+                                <NavigationButtons
                   currentStep={currentStep}
-                  setCurrentStep={
-                    setCurrentStep
-                  }
+                  setCurrentStep={setCurrentStep}
                   handleNext={handleNext}
-                  handleSubmit={
-                    handleSubmit
-                  }
-                  isSubmitting={
-                    isSubmitting
-                  }
-                  selectedRegion={
-                    selectedRegion
-                  }
-                  selectedCommune={
-                    selectedCommune
-                  }
+                  handleSubmit={handleSubmit}
+                  isSubmitting={isSubmitting}
+                  selectedRegion={selectedRegion}
+                  selectedCommune={selectedCommune}
+                  terrainVerified={terrainVerified}
                 />
 
               </div>

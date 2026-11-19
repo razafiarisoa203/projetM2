@@ -19,18 +19,20 @@ const PermisRemblai = () => {
   }, []);
 
   const toggleSidebar = () => {
-    setIsSidebarOpen((prev) => !prev);
+    if (isMobile) {
+      setIsSidebarOpen(prev => !prev);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-green-50 dark:bg-gray-900 flex">
-      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+    <div className="lg:ml-65 min-h-screen bg-green-50 dark:bg-gray-900 flex">
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
-      {/* Overlay */}
-      {isSidebarOpen && (
+      {/* Overlay mobile */}
+      {isMobile && isSidebarOpen && (
         <div
           onClick={toggleSidebar}
-          className="fixed inset-0 bg-black/40 z-30"
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
           style={{ pointerEvents: 'all' }}
         />
       )}
