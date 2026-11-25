@@ -49,42 +49,46 @@ const Step6Documents = ({ files, setFiles, handleFileUpload }) => {
 
   return (
     <>
-      <h3 className="text-xl font-medium text-gray-800 mb-8">Documents administratifs</h3>
+      <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-6">Documents administratifs</h3>
 
       <div className="space-y-6">
         {["propriete", "plan", "certificat"].map((type) => (
-          <div className="flex items-center gap-3" key={type}>
-            <label className="w-64 text-sm font-medium text-gray-700">
+          <div key={type}>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               {type === "propriete" ? "Pièce justifiant le droit de propriété"
                 : type === "plan" ? "Plan officiel" : "Certificat situation juridique"}
             </label>
             <input
               type="file"
               ref={fileRefs[type]}
-              className="hidden"
+              className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-[#269745]/50 focus:border-[#269745] dark:bg-gray-800 dark:text-white transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[#269745] file:text-white hover:file:bg-[#1e7a38]"
               accept=".pdf,.jpg,.png,.jpeg,.doc,.docx"
               onChange={(e) => handleChangeFile(e, type)}
             />
-            <button
-              onClick={() => fileRefs[type].current.click()}
-              disabled={loading[type]}
-              className="p-2 bg-green-500 text-white rounded-md hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading[type] ? "Chargement..." : "Ajouter un fichier"}
-            </button>
+            {loading[type] && (
+              <div className="mt-2 flex items-center gap-2 text-sm text-[#269745]">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#269745]"></div>
+                <span>Chargement...</span>
+              </div>
+            )}
           </div>
         ))}
 
         {/* Liste des fichiers */}
         <div className="mt-4">
           {files.length > 0 ? (
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {files.map((file) => (
-                <li key={file.type} className="flex items-center justify-between p-2 bg-gray-50 rounded-md">
-                  <span className="text-sm text-gray-700">{file.name}</span>
+                <li key={file.type} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/30 rounded-lg border border-gray-200 dark:border-gray-600">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-[#269745]/10 rounded-lg flex items-center justify-center">
+                      <Trash2 className="w-4 h-4 text-[#269745]" />
+                    </div>
+                    <span className="text-sm text-gray-700 dark:text-gray-200">{file.name}</span>
+                  </div>
                   <button
                     onClick={() => handleRemoveFile(file.type)}
-                    className="text-red-500 hover:text-red-700"
+                    className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors p-1"
                   >
                     <Trash2 className="w-5 h-5" />
                   </button>
@@ -92,7 +96,9 @@ const Step6Documents = ({ files, setFiles, handleFileUpload }) => {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-gray-500">{t('alignment.aucun_fichier_selectionne')}</p> 
+            <div className="p-4 bg-gray-50 dark:bg-gray-700/30 rounded-lg border border-dashed border-gray-300 dark:border-gray-600">
+              <p className="text-sm text-gray-500 dark:text-gray-400 text-center">{t('alignment.aucun_fichier_selectionne')}</p>
+            </div>
           )}
         </div>
       </div>
