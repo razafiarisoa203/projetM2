@@ -1,0 +1,75 @@
+import axiosConfig from "./axios.config";
+
+export interface CreateTerrainPayload {
+  region_id: string;
+  district_id: string;
+  commune_id: string;
+  fokontany_id: string;
+  id_topo: number;
+  id_domaine: number;
+  status_terrain: string;
+}
+
+export interface TerrainRecord {
+  id: number;
+  region_id: string;
+  district_id: string;
+  commune_id: string;
+  fokontany_id: string;
+  id_topo: number;
+  id_domaine: number;
+  status_terrain: string;
+  region: string;
+  district: string;
+  commune: string;
+  fokontany: string;
+}
+
+const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
+  const fokontany = terrain.fokontany_id;
+  return {
+    id: Number(terrain.id ?? 0),
+    region_id: String(terrain.region_id ?? ""),
+    district_id: String(terrain.district_id ?? ""),
+    commune_id: String(terrain.commune_id ?? ""),
+    fokontany_id:
+      typeof fokontany === "object" && fokontany !== null
+        ? String(
+            (fokontany as Record<string, unknown>).formatted_id ??
+              (fokontany as Record<string, unknown>).fokotany_id ??
+              ""
+          )
+        : String(fokontany ?? ""),
+    id_topo: Number(terrain.id_topo ?? 0),
+    id_domaine: Number(terrain.id_domaine ?? 0),
+    status_terrain: String(terrain.status_terrain ?? ""),
+    region: String(terrain.region ?? ""),
+    district: String(terrain.district ?? ""),
+    commune: String(terrain.commune ?? ""),
+    fokontany: String(terrain.fokontany ?? ""),
+  };
+};
+
+export const terrainService = {
+  async getTerrains(): Promise<TerrainRecord[]> {
+    try {
+      const response = await axiosConfig.get("/serviceterrain/terrains");
+      const data = response.data?.data ?? response.data;
+      const terrains = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+      return terrains.map(normalizeTerrain);
+    } catch (error) {
+      console.error("[terrainService] Erreur lors de la récupération des terrains:", error);
+      throw new Error("Impossible de charger les terrains.");
+    }
+  },
+
+  async createTerrain(payload: CreateTerrainPayload) {
+    try {
+      const response = await axiosConfig.post("/serviceterrain/terrains", payload);
+      return response.data;
+    } catch (error) {
+      console.error("[terrainService] Erreur lors de la création du terrain:", error);
+      throw error;
+    }
+  },
+};
