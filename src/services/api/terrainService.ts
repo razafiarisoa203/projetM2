@@ -10,6 +10,8 @@ export interface CreateTerrainPayload {
   status_terrain: string;
 }
 
+export type UpdateTerrainPayload = Partial<CreateTerrainPayload>;
+
 export interface TerrainRecord {
   id: number;
   region_id: string;
@@ -63,12 +65,49 @@ export const terrainService = {
     }
   },
 
+  async getTerrainById(id: number): Promise<TerrainRecord | null> {
+    try {
+      const response = await axiosConfig.get(`/serviceterrain/terrains/${id}`);
+      const data = response.data?.data ?? response.data;
+      if (data && typeof data === "object" && !Array.isArray(data)) {
+        return normalizeTerrain(data as Record<string, unknown>);
+      }
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status !== 404) {
+        console.error("[terrainService] Erreur lors de la récupération du terrain:", error);
+      }
+    }
+
+    const terrains = await this.getTerrains();
+    return terrains.find((terrain) => terrain.id === id) ?? null;
+  },
+
   async createTerrain(payload: CreateTerrainPayload) {
     try {
       const response = await axiosConfig.post("/serviceterrain/terrains", payload);
       return response.data;
     } catch (error) {
       console.error("[terrainService] Erreur lors de la création du terrain:", error);
+      throw error;
+    }
+  },
+
+  async updateTerrain(id: number, payload: UpdateTerrainPayload) {
+    try {
+      const response = await axiosConfig.patch(`/serviceterrain/terrains/${id}`, payload);
+      return response.data;
+    } catch (error) {
+      console.error("[terrainService] Erreur lors de la modification du terrain:", error);
+      throw error;
+    }
+  },
+
+  async deleteTerrain(id: number) {
+    try {
+      await axiosConfig.delete(`/serviceterrain/terrains/${id}`);
+    } catch (error) {
+      console.error("[terrainService] Erreur lors de la suppression du terrain:", error);
       throw error;
     }
   },

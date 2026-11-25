@@ -6,13 +6,12 @@ import PolygonDrawMap, {
   computePolygonAreaM2,
   type LatLngPoint,
 } from "../../components/Terrain/PolygonDrawMap";
-import { TERRAIN_DOCUMENTS_TEMPLATE } from "../../data/terrainMock";
 import { regionService } from "../../services/api/regionService";
 import { districtService } from "../../services/api/districtService";
 import { communeService } from "../../services/api/communeService";
 import { fokontanyService } from "../../services/api/fokontanyService";
 import { terrainService, type CreateTerrainPayload } from "../../services/api/terrainService";
-import { topoService } from "../../services/api/topoService";
+import { topoService, type TopoData } from "../../services/api/topoService";
 
 type DocFile = {
   type: string;
@@ -21,6 +20,19 @@ type DocFile = {
 };
 
 type SelectOption = { id: string; name: string };
+
+const DEFAULT_ID_DOMAINE = 1;
+
+const TERRAIN_DOCUMENTS: Array<{ type: string; obligation: string }> = [
+  { type: "Plan de situation du terrain", obligation: "Obligatoire" },
+  { type: "Plan de délimitation / plan parcellaire", obligation: "Obligatoire" },
+  { type: "Titre foncier ou certificat foncier", obligation: "Selon le statut foncier" },
+  { type: "Certificat de situation juridique", obligation: "Si terrain titré et requis" },
+  { type: "Procès-verbal de bornage", obligation: "Si disponible ou requis" },
+  { type: "Plan topographique", obligation: "Selon la procédure" },
+  { type: "Photographies du terrain", obligation: "Obligatoire pour le recensement terrain" },
+  { type: "Autre pièce justificative", obligation: "Facultatif" },
+];
 
 const getErrorMessage = (error: unknown) => {
   if (typeof error === "object" && error !== null) {
@@ -36,6 +48,7 @@ const getErrorMessage = (error: unknown) => {
 
 const TerrainAddManualPage = () => {
   const navigate = useNavigate();
+  const [registrationDate] = useState(() => new Date().toLocaleDateString("fr-FR"));
 
   const [designation, setDesignation] = useState("Parcelle Ankeniheny");
   const [localisation, setLocalisation] = useState(
@@ -47,7 +60,7 @@ const TerrainAddManualPage = () => {
   const [statutFoncier, setStatutFoncier] = useState("Titré");
   const [usageActuel, setUsageActuel] = useState("Habitation");
   const [documents, setDocuments] = useState<DocFile[]>(
-    TERRAIN_DOCUMENTS_TEMPLATE.map((d) => ({ type: d.type, obligation: d.obligation, file: null }))
+    TERRAIN_DOCUMENTS.map((d) => ({ type: d.type, obligation: d.obligation, file: null }))
   );
   const [polygonPoints, setPolygonPoints] = useState<LatLngPoint[]>([]);
   const [polygonArea, setPolygonArea] = useState(0);
@@ -61,7 +74,8 @@ const TerrainAddManualPage = () => {
   const [communeId, setCommuneId] = useState("");
   const [fokontanyId, setFokontanyId] = useState("");
   const [idTopo, setIdTopo] = useState("");
-  const [idDomaine, setIdDomaine] = useState("");
+  const [topos, setTopos] = useState<TopoData[]>([]);
+  const [loadingTopos, setLoadingTopos] = useState(false);
   const [statusTerrain, setStatusTerrain] = useState("ACTIF");
   const [loadingRegions, setLoadingRegions] = useState(false);
   const [loadingDistricts, setLoadingDistricts] = useState(false);
@@ -71,6 +85,7 @@ const TerrainAddManualPage = () => {
   const [submitError, setSubmitError] = useState("");
   const [loadingTopo, setLoadingTopo] = useState(false);
   const [topoSurface, setTopoSurface] = useState<number | null>(null);
+  const [topoGeometryApprox, setTopoGeometryApprox] = useState(false);
   const [readOnlyPolygon, setReadOnlyPolygon] = useState<LatLngPoint[]>([]);
   const manualEditRef = useRef(false);
 
@@ -89,6 +104,22 @@ const TerrainAddManualPage = () => {
       }
     };
     void loadRegions();
+  }, []);
+
+  useEffect(() => {
+    const loadTopos = async () => {
+      setLoadingTopos(true);
+      try {
+        setTopos(await topoService.getTopos());
+      } catch (error) {
+        const message = getErrorMessage(error);
+        setSubmitError(message);
+        toast.error(message);
+      } finally {
+        setLoadingTopos(false);
+      }
+    };
+    void loadTopos();
   }, []);
 
   useEffect(() => {
@@ -166,6 +197,7 @@ const TerrainAddManualPage = () => {
     if (!rawId) {
       setLoadingTopo(false);
       setTopoSurface(null);
+      setTopoGeometryApprox(false);
       setReadOnlyPolygon([]);
       return;
     }
@@ -187,10 +219,12 @@ const TerrainAddManualPage = () => {
         if (topo.superficie > 0) setSurface(String(topo.superficie));
 
         if (topo.geometry && topo.geometry.length >= 3) {
+          setTopoGeometryApprox(topo.geometryApprox);
           setReadOnlyPolygon(topo.geometry);
           setPolygonPoints(topo.geometry);
           setPolygonArea(computePolygonAreaM2(topo.geometry));
         } else if (readOnlyPolygon.length >= 3) {
+          setTopoGeometryApprox(false);
           setReadOnlyPolygon([]);
           setPolygonPoints([]);
           setPolygonArea(0);
@@ -200,6 +234,7 @@ const TerrainAddManualPage = () => {
           const message = getErrorMessage(error);
           toast.error(message);
           setTopoSurface(null);
+          setTopoGeometryApprox(false);
           setReadOnlyPolygon([]);
           if (readOnlyPolygon.length >= 3) {
             setPolygonPoints([]);
@@ -239,17 +274,16 @@ const TerrainAddManualPage = () => {
       toast.error(message);
       return;
     }
-    if (!idTopo.trim() || !idDomaine.trim() || !statusTerrain.trim()) {
-      const message = "Veuillez renseigner id_topo, id_domaine et status_terrain.";
+    if (!idTopo.trim() || !statusTerrain.trim()) {
+      const message = "Veuillez renseigner id_topo et status_terrain.";
       setSubmitError(message);
       toast.error(message);
       return;
     }
 
     const idTopoNumber = Number(idTopo);
-    const idDomaineNumber = Number(idDomaine);
-    if (!Number.isInteger(idTopoNumber) || !Number.isInteger(idDomaineNumber)) {
-      const message = "id_topo et id_domaine doivent être des nombres entiers.";
+    if (!Number.isInteger(idTopoNumber)) {
+      const message = "id_topo doit être un nombre entier.";
       setSubmitError(message);
       toast.error(message);
       return;
@@ -261,7 +295,7 @@ const TerrainAddManualPage = () => {
       commune_id: communeId,
       fokontany_id: fokontanyId,
       id_topo: idTopoNumber,
-      id_domaine: idDomaineNumber,
+      id_domaine: DEFAULT_ID_DOMAINE,
       status_terrain: statusTerrain.trim(),
     };
 
@@ -368,7 +402,7 @@ const TerrainAddManualPage = () => {
                   <span className="text-gray-400">Automatique</span>
                 </label>
                 <div className="h-11 px-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50 text-sm text-gray-500 flex items-center justify-between">
-                  05/11/2026 · date de l&apos;exemple
+                  {registrationDate}
                   <Lock className="w-4 h-4" />
                 </div>
               </div>
@@ -584,6 +618,7 @@ const TerrainAddManualPage = () => {
               onChange={(points, areaM2) => {
                 manualEditRef.current = true;
                 setTopoSurface(null);
+                setTopoGeometryApprox(false);
                 setReadOnlyPolygon([]);
                 setPolygonPoints(points);
                 setPolygonArea(areaM2);
@@ -593,6 +628,12 @@ const TerrainAddManualPage = () => {
               }}
               height="360px"
             />
+            {readOnlyPolygon.length >= 3 && topoGeometryApprox && (
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                Périmètre du topo tracé approximativement à partir de sa superficie et
+                de ses coordonnées.
+              </p>
+            )}
             {polygonPoints.length >= 3 && (
               <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400">
                 Polygone enregistré · {polygonPoints.length} sommets · surface calculée{" "}
@@ -654,36 +695,33 @@ const TerrainAddManualPage = () => {
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               <div>
                 <label className="block text-xs text-gray-500 mb-1">
                   id_topo <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  className={inputClass}
+                <select
+                  className={selectClass}
                   value={idTopo}
                   onChange={(e) => setIdTopo(e.target.value)}
-                  disabled={isSubmitting}
+                  disabled={loadingTopos || isSubmitting}
                   required
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">
-                  id_domaine <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  className={inputClass}
-                  value={idDomaine}
-                  onChange={(e) => setIdDomaine(e.target.value)}
-                  disabled={isSubmitting}
-                  required
-                />
+                >
+                  <option value="">
+                    {loadingTopos
+                      ? "Chargement des topos…"
+                      : "Sélectionner un numéro de parcelle"}
+                  </option>
+                  {topos.map((topo) => (
+                    <option key={topo.id_topo} value={String(topo.id_topo)}>
+                      {topo.num_parcelle || `Topo n°${topo.id_topo}`}
+                      {topo.titre ? ` · ${topo.titre}` : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-400">
+                  Numéros de parcelle récupérés depuis le service topographie.
+                </p>
               </div>
               <div>
                 <label className="block text-xs text-gray-500 mb-1">

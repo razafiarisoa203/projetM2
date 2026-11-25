@@ -4,11 +4,14 @@ import { toast } from "react-toastify";
 import {
   CheckCircle2,
   ChevronRight,
+  Eye,
   FileEdit,
   KeyRound,
   Map as MapIcon,
   MapPin,
+  Pencil,
   Search,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
@@ -17,8 +20,39 @@ import {
   terrainService,
   type TerrainRecord,
 } from "../../services/api/terrainService";
+import { regionService } from "../../services/api/regionService";
+import { districtService } from "../../services/api/districtService";
+import { communeService } from "../../services/api/communeService";
+import { fokontanyService } from "../../services/api/fokontanyService";
+import { topoService, type TopoData } from "../../services/api/topoService";
 
 type StatusFilter = "tous" | "ACTIF" | "INACTIF";
+type SelectOption = { id: string; name: string };
+type AdminOptions = {
+  regions: SelectOption[];
+  districts: SelectOption[];
+  communes: SelectOption[];
+  fokontanys: SelectOption[];
+};
+
+const emptyAdminOptions: AdminOptions = {
+  regions: [],
+  districts: [],
+  communes: [],
+  fokontanys: [],
+};
+
+const optionsWithCurrent = (
+  options: SelectOption[],
+  currentId: string,
+  currentName?: string
+): SelectOption[] =>
+  currentId && !options.some((option) => option.id === currentId)
+    ? [{ id: currentId, name: currentName || currentId }, ...options]
+    : options;
+
+const formatSurface = (value?: number) =>
+  value && value > 0 ? `${value.toLocaleString("fr-FR")} m²` : "—";
 
 const statusBadge = (status: string) => {
   const actif = status === "ACTIF";
@@ -53,6 +87,28 @@ const TerrainListPage = () => {
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? window.innerWidth < 1024 : false
   );
+  const [editingTerrain, setEditingTerrain] = useState<TerrainRecord | null>(null);
+  const [editForm, setEditForm] = useState({
+    region_id: "",
+    district_id: "",
+    commune_id: "",
+    fokontany_id: "",
+    id_topo: "",
+    status_terrain: "ACTIF",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [adminOptions, setAdminOptions] = useState<AdminOptions>(emptyAdminOptions);
+  const [loadingAdmin, setLoadingAdmin] = useState({
+    regions: false,
+    districts: false,
+    communes: false,
+    fokontanys: false,
+  });
+  const [topoOptions, setTopoOptions] = useState<TopoData[]>([]);
+  const [loadingTopoOptions, setLoadingTopoOptions] = useState(false);
+  const [editTopoSurface, setEditTopoSurface] = useState<number | null>(null);
+  const [loadingEditTopoSurface, setLoadingEditTopoSurface] = useState(false);
 
   useEffect(() => {
     const loadTerrains = async () => {
@@ -84,6 +140,236 @@ const TerrainListPage = () => {
   const toggleSidebar = () => {
     if (isMobile) setIsSidebarOpen((prev) => !prev);
   };
+
+  useEffect(() => {
+    if (!editingTerrain) return;
+    const loadRegions = async () => {
+      setLoadingAdmin((prev) => ({ ...prev, regions: true }));
+      try {
+        const data = await regionService.getRegions();
+        setAdminOptions((prev) => ({
+          ...prev,
+          regions: data
+            .map((r) => ({ id: String(r.id ?? r.region_id ?? ""), name: String(r.name ?? "") }))
+            .filter((r) => r.id && r.name),
+        }));
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Impossible de charger les régions."
+        );
+      } finally {
+        setLoadingAdmin((prev) => ({ ...prev, regions: false }));
+      }
+    };
+    void loadRegions();
+  }, [editingTerrain]);
+
+  useEffect(() => {
+    const loadTopos = async () => {
+      setLoadingTopoOptions(true);
+      try {
+        setTopoOptions(await topoService.getTopos());
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Impossible de charger les topos."
+        );
+      } finally {
+        setLoadingTopoOptions(false);
+      }
+    };
+    void loadTopos();
+  }, []);
+
+  useEffect(() => {
+    if (!editingTerrain || !editForm.id_topo) {
+      setEditTopoSurface(null);
+      return;
+    }
+
+    const topoId = Number(editForm.id_topo);
+    if (!Number.isInteger(topoId)) return;
+
+    let cancelled = false;
+    setLoadingEditTopoSurface(true);
+    topoService
+      .getTopoById(topoId)
+      .then((topo) => {
+        if (!cancelled) setEditTopoSurface(topo.superficie);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const localTopo = topoOptions.find((topo) => topo.id_topo === topoId);
+        setEditTopoSurface(localTopo?.superficie ?? null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingEditTopoSurface(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [editingTerrain, editForm.id_topo, topoOptions]);
+
+  useEffect(() => {
+    if (!editingTerrain || !editForm.region_id) return;
+    const loadDistricts = async () => {
+      setLoadingAdmin((prev) => ({ ...prev, districts: true }));
+      try {
+        const data = await districtService.getDistrictsByRegion(editForm.region_id);
+        setAdminOptions((prev) => ({
+          ...prev,
+          districts: data
+            .map((d) => ({ id: String(d.district_id ?? d.id ?? ""), name: String(d.name ?? "") }))
+            .filter((d) => d.id && d.name),
+        }));
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Impossible de charger les districts."
+        );
+      } finally {
+        setLoadingAdmin((prev) => ({ ...prev, districts: false }));
+      }
+    };
+    void loadDistricts();
+  }, [editingTerrain, editForm.region_id]);
+
+  useEffect(() => {
+    if (!editingTerrain || !editForm.district_id) return;
+    const loadCommunes = async () => {
+      setLoadingAdmin((prev) => ({ ...prev, communes: true }));
+      try {
+        const data = await communeService.getCommunesByDistrict(editForm.district_id);
+        setAdminOptions((prev) => ({
+          ...prev,
+          communes: data.filter((c) => c.id && c.name),
+        }));
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Impossible de charger les communes."
+        );
+      } finally {
+        setLoadingAdmin((prev) => ({ ...prev, communes: false }));
+      }
+    };
+    void loadCommunes();
+  }, [editingTerrain, editForm.district_id]);
+
+  useEffect(() => {
+    if (!editingTerrain || !editForm.commune_id) return;
+    const loadFokontanys = async () => {
+      setLoadingAdmin((prev) => ({ ...prev, fokontanys: true }));
+      try {
+        const data = await fokontanyService.getFokontanyByCommune(editForm.commune_id);
+        setAdminOptions((prev) => ({
+          ...prev,
+          fokontanys: data
+            .map((f) => ({ id: String(f.fokontany_id ?? f.id ?? ""), name: String(f.name ?? "") }))
+            .filter((f) => f.id && f.name),
+        }));
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Impossible de charger les fokontany."
+        );
+      } finally {
+        setLoadingAdmin((prev) => ({ ...prev, fokontanys: false }));
+      }
+    };
+    void loadFokontanys();
+  }, [editingTerrain, editForm.commune_id]);
+
+  const openEdit = (terrain: TerrainRecord) => {
+    setAdminOptions(emptyAdminOptions);
+    setEditForm({
+      region_id: terrain.region_id,
+      district_id: terrain.district_id,
+      commune_id: terrain.commune_id,
+      fokontany_id: terrain.fokontany_id,
+      id_topo: String(terrain.id_topo),
+      status_terrain: terrain.status_terrain,
+    });
+    setEditingTerrain(terrain);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTerrain) return;
+
+    const idTopo = Number(editForm.id_topo);
+    if (!Number.isInteger(idTopo)) {
+      toast.error("id_topo doit être un nombre entier.");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await terrainService.updateTerrain(editingTerrain.id, {
+        region_id: editForm.region_id.trim(),
+        district_id: editForm.district_id.trim(),
+        commune_id: editForm.commune_id.trim(),
+        fokontany_id: editForm.fokontany_id.trim(),
+        id_topo: idTopo,
+        status_terrain: editForm.status_terrain.trim(),
+      });
+      setTerrains((prev) =>
+        prev.map((t) =>
+          t.id === editingTerrain.id
+            ? {
+                ...t,
+                region_id: editForm.region_id.trim(),
+                district_id: editForm.district_id.trim(),
+                commune_id: editForm.commune_id.trim(),
+                fokontany_id: editForm.fokontany_id.trim(),
+                id_topo: idTopo,
+                status_terrain: editForm.status_terrain.trim(),
+              }
+            : t
+        )
+      );
+      toast.success("Terrain modifié avec succès.");
+      setEditingTerrain(null);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Impossible de modifier le terrain.";
+      toast.error(message);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async (terrain: TerrainRecord) => {
+    if (!window.confirm(`Supprimer le terrain n°${terrain.id} ?`)) return;
+
+    setDeletingId(terrain.id);
+    try {
+      await terrainService.deleteTerrain(terrain.id);
+      setTerrains((prev) => prev.filter((t) => t.id !== terrain.id));
+      toast.success("Terrain supprimé avec succès.");
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Impossible de supprimer le terrain.";
+      toast.error(message);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const modalInputClass =
+    "h-10 w-full px-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#0B1220] text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500";
+
+  const topoSelectOptions = topoOptions.map((topo) => ({
+    id: String(topo.id_topo),
+    label: `${topo.num_parcelle || `Topo n°${topo.id_topo}`}${
+      topo.titre ? ` · ${topo.titre}` : ""
+    }`,
+  }));
+  if (editForm.id_topo && !topoSelectOptions.some((o) => o.id === editForm.id_topo)) {
+    topoSelectOptions.unshift({ id: editForm.id_topo, label: `Topo n°${editForm.id_topo}` });
+  }
+
+  const topoSurfaceById = useMemo(
+    () => new Map(topoOptions.map((topo) => [topo.id_topo, topo.superficie])),
+    [topoOptions]
+  );
 
   const communes = useMemo(
     () =>
@@ -127,7 +413,7 @@ const TerrainListPage = () => {
           t.district,
           t.status_terrain,
           t.id_topo,
-          t.id_domaine,
+          formatSurface(topoSurfaceById.get(t.id_topo)),
         ].some((value) => String(value).toLowerCase().includes(q));
 
       const matchesCommune =
@@ -137,7 +423,7 @@ const TerrainListPage = () => {
 
       return matchesSearch && matchesCommune && matchesStatut;
     });
-  }, [terrains, searchTerm, communeFilter, statutFilter]);
+  }, [terrains, searchTerm, communeFilter, statutFilter, topoSurfaceById]);
 
   const itemsPerPage = 8;
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
@@ -335,7 +621,7 @@ const TerrainListPage = () => {
                   <th className="px-5 py-3 font-medium">Identifiant</th>
                   <th className="px-5 py-3 font-medium">Commune / Fokontany</th>
                   <th className="px-5 py-3 font-medium">Région / District</th>
-                  <th className="px-5 py-3 font-medium">Topo / Domaine</th>
+                  <th className="px-5 py-3 font-medium">Superficie</th>
                   <th className="px-5 py-3 font-medium">Statut</th>
                   <th className="px-5 py-3 font-medium text-right">Action</th>
                 </tr>
@@ -398,20 +684,39 @@ const TerrainListPage = () => {
                         </p>
                       </td>
                       <td className="px-5 py-4 text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                        <p>Topo {t.id_topo}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          Domaine {t.id_domaine}
-                        </p>
+                        {formatSurface(topoSurfaceById.get(t.id_topo))}
                       </td>
                       <td className="px-5 py-4">{statusBadge(t.status_terrain)}</td>
-                      <td className="px-5 py-4 text-right">
-                        <Link
-                          to={`/terrain/${t.id}`}
-                          className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
-                        >
-                          Voir le détail
-                          <ChevronRight className="w-4 h-4" />
-                        </Link>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                          <Link
+                            to={`/terrain/${t.id}`}
+                            title="Voir le détail"
+                            aria-label={`Voir le détail du terrain n°${t.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 dark:border-emerald-900/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(t)}
+                            title="Modifier"
+                            aria-label={`Modifier le terrain n°${t.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(t)}
+                            disabled={deletingId === t.id}
+                            title="Supprimer"
+                            aria-label={`Supprimer le terrain n°${t.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -451,6 +756,258 @@ const TerrainListPage = () => {
           </div>
         </div>
       </main>
+
+      {editingTerrain && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Modifier le terrain n°${editingTerrain.id}`}
+          onClick={() => {
+            if (!savingEdit) setEditingTerrain(null);
+          }}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-xl bg-white dark:bg-[#101A2E] border border-gray-100 dark:border-gray-700 shadow-xl p-5"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+                Modifier le terrain n°{editingTerrain.id}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingTerrain(null)}
+                disabled={savingEdit}
+                aria-label="Fermer"
+                className="text-xl leading-none text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Région
+                </label>
+                <select
+                  className={modalInputClass}
+                  value={editForm.region_id}
+                  onChange={(e) => {
+                    setEditForm((prev) => ({
+                      ...prev,
+                      region_id: e.target.value,
+                      district_id: "",
+                      commune_id: "",
+                      fokontany_id: "",
+                    }));
+                    setAdminOptions((prev) => ({
+                      ...prev,
+                      districts: [],
+                      communes: [],
+                      fokontanys: [],
+                    }));
+                  }}
+                  disabled={loadingAdmin.regions}
+                  required
+                >
+                  <option value="">
+                    {loadingAdmin.regions ? "Chargement..." : "Sélectionner une région"}
+                  </option>
+                  {optionsWithCurrent(
+                    adminOptions.regions,
+                    editForm.region_id,
+                    editingTerrain.region
+                  ).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  District
+                </label>
+                <select
+                  className={modalInputClass}
+                  value={editForm.district_id}
+                  onChange={(e) => {
+                    setEditForm((prev) => ({
+                      ...prev,
+                      district_id: e.target.value,
+                      commune_id: "",
+                      fokontany_id: "",
+                    }));
+                    setAdminOptions((prev) => ({
+                      ...prev,
+                      communes: [],
+                      fokontanys: [],
+                    }));
+                  }}
+                  disabled={!editForm.region_id || loadingAdmin.districts}
+                  required
+                >
+                  <option value="">
+                    {loadingAdmin.districts
+                      ? "Chargement..."
+                      : "Sélectionner un district"}
+                  </option>
+                  {optionsWithCurrent(
+                    adminOptions.districts,
+                    editForm.district_id,
+                    editingTerrain.district
+                  ).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Commune
+                </label>
+                <select
+                  className={modalInputClass}
+                  value={editForm.commune_id}
+                  onChange={(e) => {
+                    setEditForm((prev) => ({
+                      ...prev,
+                      commune_id: e.target.value,
+                      fokontany_id: "",
+                    }));
+                    setAdminOptions((prev) => ({ ...prev, fokontanys: [] }));
+                  }}
+                  disabled={!editForm.district_id || loadingAdmin.communes}
+                  required
+                >
+                  <option value="">
+                    {loadingAdmin.communes
+                      ? "Chargement..."
+                      : "Sélectionner une commune"}
+                  </option>
+                  {optionsWithCurrent(
+                    adminOptions.communes,
+                    editForm.commune_id,
+                    editingTerrain.commune
+                  ).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Fokontany
+                </label>
+                <select
+                  className={modalInputClass}
+                  value={editForm.fokontany_id}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      fokontany_id: e.target.value,
+                    }))
+                  }
+                  disabled={!editForm.commune_id || loadingAdmin.fokontanys}
+                  required
+                >
+                  <option value="">
+                    {loadingAdmin.fokontanys
+                      ? "Chargement..."
+                      : "Sélectionner un fokontany"}
+                  </option>
+                  {optionsWithCurrent(
+                    adminOptions.fokontanys,
+                    editForm.fokontany_id,
+                    editingTerrain.fokontany
+                  ).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Numéro de parcelle
+                </label>
+                <select
+                  className={modalInputClass}
+                  value={editForm.id_topo}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, id_topo: e.target.value }))
+                  }
+                  disabled={loadingTopoOptions}
+                  required
+                >
+                  <option value="">
+                    {loadingTopoOptions
+                      ? "Chargement..."
+                      : "Sélectionner un numéro de parcelle"}
+                  </option>
+                  {topoSelectOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Superficie (m²)
+                </label>
+                <div className="h-10 w-full px-3 flex items-center rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-[#0B1220]/60 text-sm text-gray-800 dark:text-gray-100">
+                  {loadingEditTopoSurface
+                    ? "Chargement..."
+                    : editTopoSurface && editTopoSurface > 0
+                      ? editTopoSurface.toLocaleString("fr-FR")
+                      : "—"}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Statut du terrain
+                </label>
+                <select
+                  className={modalInputClass}
+                  value={editForm.status_terrain}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, status_terrain: e.target.value }))
+                  }
+                  required
+                >
+                  <option value="ACTIF">ACTIF</option>
+                  <option value="INACTIF">INACTIF</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                onClick={() => setEditingTerrain(null)}
+                disabled={savingEdit}
+                className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-800 dark:text-gray-100 disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium"
+              >
+                {savingEdit ? "Enregistrement..." : "Enregistrer"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
     </div>
   );
 };
