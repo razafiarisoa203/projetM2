@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 3000,
-    strictPort: true,
+    strictPort: false,
     proxy: {
       '/serviceauth': {
         target: 'https://gateway.tsirylab.com',

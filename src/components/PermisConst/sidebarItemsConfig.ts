@@ -1,9 +1,6 @@
 // sidebarConfig.js
 export const steps = [
-    { id: 1, title: 'IDENTIFICATION', icon: 'person' },
-    { id: 2, title: 'RENSEIGNEMENT ARCHITECTURAL', icon: 'architecture' },
-    { id: 3, title: 'RENSEIGNEMENT TECHNIQUE', icon: 'engineering' },
-    { id: 4, title: 'PIÈCES JOINTES', icon: 'attach_file' }
+   
 ];
 
 export const sidebarItems = {
@@ -13,8 +10,8 @@ export const sidebarItems = {
             title: 'Choix de construction',
             icon: 'home_work',
             fields: [
-                { label: 'Spécifier la nature du travaux', name: 'natureTravaux', type: 'select', options: ['Nouvelle construction', 'Continuez un travaux', 'Rennovation'], required: true },
-                { label: 'Type d\'affectation', name: 'typeAffectation', type: 'select', options: ['Maison individuelle', 'Habitation minime important', 'Commerce', 'Industrie'], required: true },
+                { label: 'Spécifier la nature du travaux', name: 'natureTravaux', type: 'select', options: ['Nouvelle construction', 'surélevation/addition','Modification des distributions interieures','Modification des façades','Travaux d\'amenagement ','Rehabilitation'], required: true },
+                { label: 'Spécifier le type d\'affectation', name: 'typeAffectation', type: 'select', options: ['Habitation minime importance', 'Habitation','Clôture','Tombeau', 'Industrie','Commerciale','Bureau','Etablissement du santé','Etablissement culturel','Hôtel','Enseignement&recherche','Bâtiment public','Transport','Sport,Culture,Loisir','Logistique'], required: true },
             ]
         },
         {
@@ -30,12 +27,139 @@ export const sidebarItems = {
             fields: [
                 { label: 'Civilité', name: 'civiliteProprietaire', type: 'radio', placeholder: ['Madame', 'Monsieur'], required: true },
                 { label: 'Nom complet', name: 'nomProprietaire', type: 'text', required: true },
-                { label: 'Téléphone', name: 'telProprietaire', type: 'tel', required: true, inputMode: 'numeric' },
+                { label: 'Numéro de téléphone', name: 'telProprietaire', type: 'tel', required: true, inputMode: 'numeric' },
                 { label: 'Email', name: 'emailProprietaire', type: 'email', required: true },
                 { label: 'CIN', name: 'cinProprietaire', type: 'number', required: true, inputMode: 'numeric' },
                 { label: 'Adresse', name: 'adresseProprietaire', type: 'text', required: true, pattern: '^[A-Za-z0-9]+$', title: 'Lettres et chiffres uniquement' }
             ]
         },
+        {
+    id: 4,
+    title: 'Identité de Terrain',
+    icon: '',
+    fields: [
+        // STATUT DU TERRAIN
+        {
+            label: 'Specifiez statut du terrain',
+            name: 'idterrain',
+            type: 'radio',
+            placeholder: ['Titre', 'Cadastre', 'certificat Foncier'],
+            required: true
+        },
+
+        // =========================
+        // CADASTRE
+        // =========================
+        {label: 'Numéro parcelle',name: 'numeroParcelle',type: 'number',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'numeric'},
+        {label: 'Section',name: 'section',type: 'text',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'text'},
+        {label: 'Canton',name: 'canton',type: 'text',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'text'},
+        {label: 'Adresse',name: 'adresseParcelle',type: 'text',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'text'},
+        {label: 'Superficie (m²)',name: 'superficieParcelle',type: 'number',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'numeric'},
+        {label: 'Xv',name: 'xv',type: 'number',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'decimal'},
+        {label: 'Yv',name: 'yv',type: 'number',showWhen: { field: 'idterrain', values: ['Cadastre'] },required: true,inputMode: 'decimal',},
+
+        // =========================
+        // TITRE FONCIER
+        // =========================
+        {
+            label: 'Numéro du titre foncier',
+            name: 'numeroTitre',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: true,
+            inputMode: 'text'
+        },
+        {
+            label: 'Volume',
+            name: 'volumeTitre',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: false,
+            inputMode: 'text'
+        },
+        {
+            label: 'Folio',
+            name: 'folioTitre',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: false,
+            inputMode: 'text'
+        },
+        {
+            label: 'Nom du propriétaire',
+            name: 'proprietaireTitre',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: true,
+            inputMode: 'text'
+        },
+        {
+            label: 'Date d’enregistrement',
+            name: 'dateEnregistrement',
+            type: 'date',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: false
+        },
+        {
+            label: 'Conservation foncière',
+            name: 'conservationFonciere',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: false,
+            inputMode: 'text'
+        },
+        {
+            label: 'Adresse de la parcelle',
+            name: 'adresseTitre',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: true,
+            inputMode: 'text'
+        },
+        {
+            label: 'Superficie (m²)',
+            name: 'superficieTitre',
+            type: 'number',
+            showWhen: { field: 'idterrain', values: ['Titre'] },
+            required: false,
+            inputMode: 'numeric'
+        },
+
+        // =========================
+        // CERTIFICAT FONCIER
+        // =========================
+        {label: 'Numéro du certificat foncier',name: 'numeroCertificat',type: 'text',showWhen: { field: 'idterrain', values: ['certificat Foncier'] },required: true,inputMode: 'text'},
+        {
+            label: 'Nom du propriétaire',
+            name: 'proprietaireCertificat',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['certificat Foncier'] },
+            required: true,
+            inputMode: 'text'
+        },
+        {
+            label: 'Commune de délivrance',
+            name: 'communeDelivrance',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['certificat Foncier'] },
+            required: true,
+            inputMode: 'text'
+        },
+        {
+            label: 'Guichet foncier',
+            name: 'guichetFoncier',
+            type: 'text',
+            showWhen: { field: 'idterrain', values: ['certificat Foncier'] },
+            required: false,
+            inputMode: 'text'
+        },
+        {label: 'Fokontany',name: 'fokontanyCertificat',type: 'text',showWhen: { field: 'idterrain', values: ['certificat Foncier'] },required: true,inputMode: 'text'},
+        {label: 'Désignation de la parcelle',name: 'designationParcelle',type: 'text',showWhen: { field: 'idterrain', values: ['certificat Foncier'] },required: false,inputMode: 'text'},
+        {label: 'Adresse de la parcelle',name: 'adresseCertificat',type: 'text',showWhen: { field: 'idterrain', values: ['certificat Foncier'] },required: true,inputMode: 'text'},
+        {label: 'Superficie (m²)',name: 'superficieCertificat',type: 'number',showWhen: { field: 'idterrain', values: ['certificat Foncier'] },required: false,inputMode: 'numeric'}
+    ]
+},
+       
     ],
     2: [
         {

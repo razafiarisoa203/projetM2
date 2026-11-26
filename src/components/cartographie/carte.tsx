@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin, Navigation } from "lucide-react";
@@ -7,24 +8,62 @@ import { MapPin, Navigation } from "lucide-react";
 import { fetchFokontanyByName } from "../../services/layer/wfs";
 import { useFokontany } from "../../hooks/useFokontany";
 import { getBoundsFromGeoJSON } from "../../utils/mapUtils";
+import { topographieService, TopoData } from "../../services/api/topographieService";
 
 // MODAL
 import ZoneInfoModal from "../cartographie/zoningInfo";
 
 export default function Carte() {
-  const mapRef = useRef(null);
-  const fokontanyLayerRef = useRef(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const fokontanyLayerRef = useRef<L.GeoJSON | null>(null);
+  const topoMarkerRef = useRef<L.Marker | null>(null);
 
   const [selectedFokontany, setSelectedFokontany] = useState("");
+  const [topos, setTopos] = useState<TopoData[]>([]);
   const [isZooming, setIsZooming] = useState(false);
 
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
+  const [surface, setSurface] = useState("");
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedPoint, setSelectedPoint] = useState(null);
+  const [selectedPoint, setSelectedPoint] = useState<{ lat: number; lng: number } | null>(null);
 
   const { fokontanyNames, isLoading } = useFokontany();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTopos = async () => {
+      const data = await topographieService.getTopos();
+      if (cancelled) return;
+
+      setTopos(data);
+
+      const topo = data[0];
+      if (!topo) return;
+
+      const latitudeValue = topo.latitude ?? topo.latitude_y ?? topo.lat;
+      const longitudeValue = topo.longitude ?? topo.longitude_x ?? topo.lon ?? topo.lng;
+      const surfaceValue = topo.superficie ?? topo.surface ?? topo.area ?? topo.superficieTerrain;
+
+      if (latitudeValue !== undefined && latitudeValue !== null) {
+        setLat(String(latitudeValue));
+      }
+      if (longitudeValue !== undefined && longitudeValue !== null) {
+        setLon(String(longitudeValue));
+      }
+      if (surfaceValue !== undefined && surfaceValue !== null) {
+        setSurface(String(surfaceValue));
+      }
+    };
+
+    loadTopos();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /* ===============================
      INITIALISATION MAP
@@ -39,10 +78,13 @@ export default function Carte() {
     }).addTo(map);
 
     map.on("click", (e) => {
-      setSelectedPoint({
+      const point = {
         lat: e.latlng.lat,
         lng: e.latlng.lng,
-      });
+      };
+      setLat(e.latlng.lat.toFixed(6));
+      setLon(e.latlng.lng.toFixed(6));
+      setSelectedPoint(point);
       setModalOpen(true);
     });
 
@@ -57,7 +99,7 @@ export default function Carte() {
   /* ===============================
      ZOOM FOKONTANY
   ================================ */
-  const handleFokontanySelect = async (nom) => {
+  const handleFokontanySelect = async (nom: string) => {
     if (!nom || !mapRef.current) return;
 
     setIsZooming(true);
@@ -101,7 +143,7 @@ export default function Carte() {
   /* ===============================
      RECHERCHE PAR COORD
   ================================ */
-  const handleCoordSubmit = (e) => {
+  const handleCoordSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!lat || !lon || !mapRef.current) return;
 
@@ -133,9 +175,11 @@ export default function Carte() {
               value={selectedFokontany}
               disabled={isZooming || isLoading}
             >
-              <option value="">-- Choisir --</option>
+              <option value="">
+                {isLoading ? "Chargement des fokontanys..." : "-- Choisir --"}
+              </option>
               {fokontanyNames.map((f, i) => (
-                <option key={i} value={f}>
+                <option key={`${f}-${i}`} value={f}>
                   {f}
                 </option>
               ))}

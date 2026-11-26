@@ -4,6 +4,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import EngineeringIcon from '@mui/icons-material/Engineering';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
+import { Key, ReactElement, JSXElementConstructor, ReactNode, ReactPortal } from 'react';
 
 const iconMap = {
     person: <PersonIcon fontSize="small" />,
@@ -13,7 +14,7 @@ const iconMap = {
     check: <CheckIcon fontSize="small" />,
 };
 
-const PermisHeader = ({ steps, currentStep, getStepProgress, onReset, onStepChange }) => (
+const PermisHeader = ({ steps, currentStep, getStepProgress, onReset, onStepChange, completedSections = {}, sidebarItems = {} }) => (
     <div className="bg-white shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
             <div className="text-center mb-6">
@@ -61,35 +62,51 @@ const PermisHeader = ({ steps, currentStep, getStepProgress, onReset, onStepChan
                 </div>
             </div>
             <div className="flex justify-between">
-                {steps.map((step, idx) => (
-                    <button
-                        key={step.id}
-                        onClick={() => onStepChange && onStepChange(step.id)}
-                        className="flex flex-col items-center focus:outline-none"
-                    >
-                        <div className="flex items-center flex-col">
-                            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold transition-all cursor-pointer ${
-                                currentStep === step.id
-                                    ? 'bg-[#269745] text-white shadow-lg'
-                                    : currentStep > step.id
-                                        ? 'bg-green-100 text-[#269745] hover:bg-green-200'
-                                        : 'bg-gray-200 text-gray-500 hover:bg-gray-300'
-                            }`}>
-                                {currentStep > step.id
-                                    ? iconMap.check
-                                    : iconMap[step.icon] || <PersonIcon fontSize="small" />}
+                {steps.map((step: { id: Key | null | undefined; title: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; icon: string | number; required: any; }) => {
+                    const previousStepsCompleted = steps
+                        .filter((previousStep: { id: number; }) => previousStep.id < step.id)
+                        .every((previousStep: { id: string | number; }) =>
+                            (sidebarItems[previousStep.id] || []).every((section) =>
+                                section.isDynamic ||
+                                section.files ||
+                                completedSections[`${previousStep.id}-${section.id}`]
+                            )
+                        );
+
+                    const isStepDisabled = step.id > currentStep && !previousStepsCompleted;
+
+                    return (
+                        <button
+                            key={step.id}
+                            type="button"
+                            disabled={isStepDisabled}
+                            onClick={() => onStepChange && onStepChange(step.id)}
+                            title={isStepDisabled ? 'Complétez les étapes précédentes obligatoires' : step.title}
+                            className={`flex flex-col items-center focus:outline-none ${isStepDisabled ? 'cursor-not-allowed opacity-50' : ''}`}
+                        >
+                            <div className="flex items-center flex-col">
+                                <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold transition-all ${isStepDisabled
+                                    ? 'bg-gray-100 text-gray-400'
+                                    : currentStep === step.id
+                                        ? 'bg-[#269745] text-white shadow-lg'
+                                        : currentStep > step.id
+                                            ? 'bg-green-100 text-[#269745] hover:bg-green-200 cursor-pointer'
+                                            : 'bg-gray-200 text-gray-500 hover:bg-gray-300 cursor-pointer'
+                                }`}>
+                                    {currentStep > step.id
+                                        ? iconMap.check
+                                        : iconMap[step.icon] || <PersonIcon fontSize="small" />}
+                                </div>
+                                <span className={`mt-2 text-xs sm:text-sm font-medium text-center ${currentStep === step.id ? 'text-[#269745]' : 'text-gray-600'}`}>
+                                    {step.title}{step.required && <span className="text-red-500 ml-1" title="Étape obligatoire">*</span>}
+                                </span>
+                                {step.required && (
+                                    <span className="mt-1 text-[10px] text-red-500">Obligatoire</span>
+                                )}
                             </div>
-                            <span className={`mt-2 text-xs sm:text-sm font-medium text-center ${currentStep === step.id ? 'text-[#269745]' : 'text-gray-600'}`}>
-                                {step.title}
-                            </span>
-                        </div>
-                        <span className={`mt-3 text-sm font-medium text-center max-w-24 ${
-                            currentStep === step.id ? 'text-[#269745]' : 'text-gray-600'
-                        }`}>
-                         
-                        </span>
-                    </button>
-                ))}
+                        </button>
+                    );
+                })}
             </div>
         </div>
     </div>

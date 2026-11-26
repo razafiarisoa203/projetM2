@@ -54,7 +54,7 @@ const PrescriptionUrbanisme = () => {
                 Prescription d'Urbanisme
               </h1>
               <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-                Gestion des prescriptions d'urbanisme
+                Gestion des iptions d'urbanisme
               </p>
             </div>
 
