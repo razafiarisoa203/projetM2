@@ -26,11 +26,22 @@ axiosConfig.interceptors.response.use(
     (response) => {
         return response;
     },
-    (error) => {
-        if (error.response?.status === 401) {
+    async (error) => {
+        const config = error.config;
+        const method = (config?.method ?? "get").toLowerCase();
+        const status = error.response?.status;
+        const retryable = method === "get" && !config?._retry && (!error.response || status >= 500);
+
+        if (retryable) {
+            config._retry = true;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            return axiosConfig(config);
+        }
+
+        if (status === 401) {
             console.error("[API] Requête refusée (401):", {
-                method: error.config?.method,
-                url: error.config?.url,
+                method: config?.method,
+                url: config?.url,
             });
         }
         return Promise.reject(error);

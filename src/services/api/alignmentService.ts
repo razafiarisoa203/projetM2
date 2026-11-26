@@ -107,9 +107,9 @@ export const alignmentService = {
   },
 
   // Récupérer un terrain par ID
-  getTerrainById: async (id) => {
+  getTerrainById: async (id_terrain) => {
     try {
-      const response = await axiosConfig.get(`/servicealignement/terrain/${id}`);
+      const response = await axiosConfig.get(`/servicealignement/terrain/${id_terrain}`);
       return response.data;
     } catch (error) {
       console.error("Erreur lors de la récupération de terrain:", error);

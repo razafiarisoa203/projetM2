@@ -22,6 +22,8 @@ type PolygonDrawMapProps = {
   label?: string;
   /** Désactive le dessin */
   readOnly?: boolean;
+  /** Polygone de référence (ex. topo), affiché en lecture seule */
+  readOnlyPolygon?: LatLngPoint[];
 };
 
 /** Surface approximative d'un polygone en m² (projection équirectangulaire locale). */
@@ -65,11 +67,13 @@ export default function PolygonDrawMap({
   zoom = 15,
   label,
   readOnly = false,
+  readOnlyPolygon,
 }: PolygonDrawMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const drawnItemsRef = useRef<L.FeatureGroup | null>(null);
   const drawControlRef = useRef<L.Control.Draw | null>(null);
+  const readOnlyLayerRef = useRef<L.Polygon | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [vertexCount, setVertexCount] = useState(value?.length ?? 0);
   const [drawing, setDrawing] = useState(false);
@@ -196,6 +200,7 @@ export default function PolygonDrawMap({
       mapRef.current = null;
       drawnItemsRef.current = null;
       drawControlRef.current = null;
+      readOnlyLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -213,6 +218,28 @@ export default function PolygonDrawMap({
     setPolygonFromPoints(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+
+  // Polygone de référence (topo) : affiché sans être éditable ni supprimable
+  useEffect(() => {
+    if (!mapRef.current) return;
+    if (readOnlyLayerRef.current) {
+      mapRef.current.removeLayer(readOnlyLayerRef.current);
+      readOnlyLayerRef.current = null;
+    }
+    if (!readOnlyPolygon || readOnlyPolygon.length < 3) return;
+
+    const latlngs = readOnlyPolygon.map((p) => L.latLng(p.lat, p.lng));
+    const polygon = L.polygon(latlngs, {
+      color: "#2563eb",
+      weight: 2,
+      dashArray: "6 4",
+      fillColor: "#60a5fa",
+      fillOpacity: 0.15,
+      interactive: false,
+    }).addTo(mapRef.current);
+    readOnlyLayerRef.current = polygon;
+    mapRef.current.fitBounds(polygon.getBounds(), { padding: [24, 24] });
+  }, [readOnlyPolygon]);
 
   const startDraw = () => {
     if (!mapRef.current || readOnly) return;
