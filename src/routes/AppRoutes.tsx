@@ -181,7 +181,7 @@ function App() {
           }
         />
         <Route
-          path="/terrain/:id"
+          path="/terrain/:id_terrain"
           element={
             <ProfileRequiredRoute>
               <TerrainDetailPage />

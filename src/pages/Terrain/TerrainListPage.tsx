@@ -302,7 +302,7 @@ const TerrainListPage = () => {
 
     setSavingEdit(true);
     try {
-      await terrainService.updateTerrain(editingTerrain.id, {
+      await terrainService.updateTerrain(editingTerrain.id_terrain, {
         region_id: editForm.region_id.trim(),
         district_id: editForm.district_id.trim(),
         commune_id: editForm.commune_id.trim(),
@@ -312,7 +312,7 @@ const TerrainListPage = () => {
       });
       setTerrains((prev) =>
         prev.map((t) =>
-          t.id === editingTerrain.id
+          t.id_terrain === editingTerrain.id_terrain
             ? {
                 ...t,
                 region_id: editForm.region_id.trim(),
@@ -337,12 +337,12 @@ const TerrainListPage = () => {
   };
 
   const handleDelete = async (terrain: TerrainRecord) => {
-    if (!window.confirm(`Supprimer le terrain n°${terrain.id} ?`)) return;
+    if (!window.confirm(`Supprimer le terrain n°${terrain.id_terrain} ?`)) return;
 
-    setDeletingId(terrain.id);
+    setDeletingId(terrain.id_terrain);
     try {
-      await terrainService.deleteTerrain(terrain.id);
-      setTerrains((prev) => prev.filter((t) => t.id !== terrain.id));
+      await terrainService.deleteTerrain(terrain.id_terrain);
+      setTerrains((prev) => prev.filter((t) => t.id_terrain !== terrain.id_terrain));
       toast.success("Terrain supprimé avec succès.");
     } catch (error) {
       const message =
@@ -402,7 +402,7 @@ const TerrainListPage = () => {
       const matchesSearch =
         !q ||
         [
-          t.id,
+          t.id_terrain,
           t.region_id,
           t.district_id,
           t.commune_id,
@@ -657,7 +657,7 @@ const TerrainListPage = () => {
                 ) : (
                   paginated.map((t, idx) => (
                     <tr
-                      key={t.id}
+                      key={t.id_terrain}
                       className={`border-b border-gray-100 dark:border-gray-700/80 hover:bg-emerald-50/40 dark:hover:bg-emerald-900/10 transition-colors ${
                         idx % 2 === 0
                           ? "bg-white dark:bg-transparent"
@@ -665,7 +665,7 @@ const TerrainListPage = () => {
                       }`}
                     >
                       <td className="px-5 py-4 font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                        #{t.id}
+                        #{t.id_terrain}
                       </td>
                       <td className="px-5 py-4">
                         <p className="font-medium text-gray-900 dark:text-white">
@@ -690,9 +690,9 @@ const TerrainListPage = () => {
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                           <Link
-                            to={`/terrain/${t.id}`}
+                            to={`/terrain/${t.id_terrain}`}
                             title="Voir le détail"
-                            aria-label={`Voir le détail du terrain n°${t.id}`}
+                            aria-label={`Voir le détail du terrain n°${t.id_terrain}`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 dark:border-emerald-900/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
                           >
                             <Eye className="w-4 h-4" />
@@ -701,7 +701,7 @@ const TerrainListPage = () => {
                             type="button"
                             onClick={() => openEdit(t)}
                             title="Modifier"
-                            aria-label={`Modifier le terrain n°${t.id}`}
+                            aria-label={`Modifier le terrain n°${t.id_terrain}`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
                           >
                             <Pencil className="w-4 h-4" />
@@ -709,9 +709,9 @@ const TerrainListPage = () => {
                           <button
                             type="button"
                             onClick={() => void handleDelete(t)}
-                            disabled={deletingId === t.id}
+                            disabled={deletingId === t.id_terrain}
                             title="Supprimer"
-                            aria-label={`Supprimer le terrain n°${t.id}`}
+                            aria-label={`Supprimer le terrain n°${t.id_terrain}`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -762,7 +762,7 @@ const TerrainListPage = () => {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={`Modifier le terrain n°${editingTerrain.id}`}
+          aria-label={`Modifier le terrain n°${editingTerrain.id_terrain}`}
           onClick={() => {
             if (!savingEdit) setEditingTerrain(null);
           }}
@@ -774,7 +774,7 @@ const TerrainListPage = () => {
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-                Modifier le terrain n°{editingTerrain.id}
+                Modifier le terrain n°{editingTerrain.id_terrain}
               </h2>
               <button
                 type="button"

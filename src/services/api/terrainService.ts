@@ -1,6 +1,7 @@
 import axiosConfig from "./axios.config";
 
 export interface CreateTerrainPayload {
+  id_terrain: string;
   region_id: string;
   district_id: string;
   commune_id: string;
@@ -10,10 +11,12 @@ export interface CreateTerrainPayload {
   status_terrain: string;
 }
 
-export type UpdateTerrainPayload = Partial<CreateTerrainPayload>;
+export type NewTerrainPayload = Omit<CreateTerrainPayload, "id_terrain">;
+
+export type UpdateTerrainPayload = Partial<NewTerrainPayload>;
 
 export interface TerrainRecord {
-  id: number;
+  id_terrain: number;
   region_id: string;
   district_id: string;
   commune_id: string;
@@ -30,7 +33,7 @@ export interface TerrainRecord {
 const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
   const fokontany = terrain.fokontany_id;
   return {
-    id: Number(terrain.id ?? 0),
+    id_terrain: Number(terrain.id_terrain ?? 0),
     region_id: String(terrain.region_id ?? ""),
     district_id: String(terrain.district_id ?? ""),
     commune_id: String(terrain.commune_id ?? ""),
@@ -65,9 +68,9 @@ export const terrainService = {
     }
   },
 
-  async getTerrainById(id: number): Promise<TerrainRecord | null> {
+  async getTerrainById(id_terrain: number): Promise<TerrainRecord | null> {
     try {
-      const response = await axiosConfig.get(`/serviceterrain/terrains/${id}`);
+      const response = await axiosConfig.get(`/serviceterrain/terrains/${id_terrain}`);
       const data = response.data?.data ?? response.data;
       if (data && typeof data === "object" && !Array.isArray(data)) {
         return normalizeTerrain(data as Record<string, unknown>);
@@ -80,10 +83,19 @@ export const terrainService = {
     }
 
     const terrains = await this.getTerrains();
-    return terrains.find((terrain) => terrain.id === id) ?? null;
+    return terrains.find((terrain) => terrain.id_terrain === id_terrain) ?? null;
   },
 
-  async createTerrain(payload: CreateTerrainPayload) {
+  async getNextTerrainId(): Promise<string> {
+    const terrains = await this.getTerrains();
+    const maxId = terrains.reduce((max, terrain) => {
+      const id_terrain = Number(terrain.id_terrain);
+      return Number.isFinite(id_terrain) && id_terrain > max ? id_terrain : max;
+    }, 0);
+    return String(maxId + 1);
+  },
+
+  async createTerrain(payload: NewTerrainPayload) {
     try {
       const response = await axiosConfig.post("/serviceterrain/terrains", payload);
       return response.data;
@@ -93,9 +105,9 @@ export const terrainService = {
     }
   },
 
-  async updateTerrain(id: number, payload: UpdateTerrainPayload) {
+  async updateTerrain(id_terrain: number, payload: UpdateTerrainPayload) {
     try {
-      const response = await axiosConfig.patch(`/serviceterrain/terrains/${id}`, payload);
+      const response = await axiosConfig.patch(`/serviceterrain/terrains/${id_terrain}`, payload);
       return response.data;
     } catch (error) {
       console.error("[terrainService] Erreur lors de la modification du terrain:", error);
@@ -103,9 +115,9 @@ export const terrainService = {
     }
   },
 
-  async deleteTerrain(id: number) {
+  async deleteTerrain(id_terrain: number) {
     try {
-      await axiosConfig.delete(`/serviceterrain/terrains/${id}`);
+      await axiosConfig.delete(`/serviceterrain/terrains/${id_terrain}`);
     } catch (error) {
       console.error("[terrainService] Erreur lors de la suppression du terrain:", error);
       throw error;

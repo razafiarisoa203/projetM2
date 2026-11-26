@@ -10,8 +10,14 @@ import { regionService } from "../../services/api/regionService";
 import { districtService } from "../../services/api/districtService";
 import { communeService } from "../../services/api/communeService";
 import { fokontanyService } from "../../services/api/fokontanyService";
-import { terrainService, type CreateTerrainPayload } from "../../services/api/terrainService";
+import { terrainService, type NewTerrainPayload } from "../../services/api/terrainService";
 import { topoService, type TopoData } from "../../services/api/topoService";
+import { authService } from "../../services/api/authService";
+import { notificationService } from "../../services/api/notificationService";
+import {
+  buildConfirmationEmail,
+  getTerrainReference,
+} from "../../utils/terrainNotifications";
 
 type DocFile = {
   type: string;
@@ -44,6 +50,40 @@ const getErrorMessage = (error: unknown) => {
     if (typeof err.message === "string" && err.message.trim()) return err.message;
   }
   return "Une erreur est survenue lors de l'enregistrement du terrain.";
+};
+
+type TerrainNotificationDetails = {
+  reference: string;
+  region: string;
+  district: string;
+  commune: string;
+  fokontany: string;
+  surface: string;
+  status_terrain: string;
+};
+
+const notifyTerrainRegistration = async (details: TerrainNotificationDetails) => {
+  const userInfo = authService.getUserInfo();
+  const to = userInfo?.user_email || userInfo?.email || userInfo?.mail;
+
+  if (!to) {
+    console.error(
+      "[terrainNotification] Aucune adresse e-mail disponible pour l'utilisateur connecté."
+    );
+    return;
+  }
+
+  try {
+    await notificationService.sendNotif({
+      to,
+      ...buildConfirmationEmail(details),
+    });
+  } catch (error) {
+    console.error(
+      "[terrainNotification] Erreur lors de l'envoi de l'email de confirmation du terrain:",
+      error
+    );
+  }
 };
 
 const TerrainAddManualPage = () => {
@@ -289,7 +329,7 @@ const TerrainAddManualPage = () => {
       return;
     }
 
-    const payload: CreateTerrainPayload = {
+    const payload: NewTerrainPayload = {
       region_id: regionId,
       district_id: districtId,
       commune_id: communeId,
@@ -301,9 +341,31 @@ const TerrainAddManualPage = () => {
 
     setIsSubmitting(true);
     try {
-      await terrainService.createTerrain(payload);
-      toast.success("Terrain enregistré avec succès.");
-      navigate("/terrain");
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const id_terrain = await terrainService.getNextTerrainId();
+          const created = await terrainService.createTerrain({ ...payload, id_terrain });
+          const reference = String(getTerrainReference(created, id_terrain));
+          const surfaceValue = topoSurface ?? (polygonArea > 0 ? polygonArea : Number(surface));
+
+          await notifyTerrainRegistration({
+            reference,
+            region: regions.find((r) => r.id === regionId)?.name ?? "",
+            district: districts.find((d) => d.id === districtId)?.name ?? "",
+            commune: communes.find((c) => c.id === communeId)?.name ?? "",
+            fokontany: fokontanys.find((f) => f.id === fokontanyId)?.name ?? "",
+            surface: Number.isFinite(surfaceValue) ? String(surfaceValue) : "",
+            status_terrain: statusTerrain.trim(),
+          });
+
+          toast.success("Terrain enregistré avec succès.");
+          navigate("/terrain");
+          return;
+        } catch (error) {
+          const status = (error as { response?: { status?: number } })?.response?.status;
+          if (status !== 409 || attempt === 2) throw error;
+        }
+      }
     } catch (error) {
       const message = getErrorMessage(error);
       setSubmitError(message);

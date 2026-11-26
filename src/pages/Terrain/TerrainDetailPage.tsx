@@ -46,7 +46,7 @@ const formatArea = (value: number | null) =>
   value && value > 0 ? `${value.toLocaleString("fr-FR")} m²` : "—";
 
 const TerrainDetailPage = () => {
-  const { id } = useParams();
+  const { id_terrain } = useParams();
   const navigate = useNavigate();
   const [terrain, setTerrain] = useState<TerrainRecord | null>(null);
   const [topo, setTopo] = useState<TopoData | null>(null);
@@ -55,7 +55,7 @@ const TerrainDetailPage = () => {
 
   useEffect(() => {
     const loadTerrain = async () => {
-      if (!id || !/^\d+$/.test(id)) {
+      if (!id_terrain || !/^\d+$/.test(id_terrain)) {
         setError("Identifiant de terrain invalide.");
         setLoading(false);
         return;
@@ -64,7 +64,7 @@ const TerrainDetailPage = () => {
       setLoading(true);
       setError("");
       try {
-        const record = await terrainService.getTerrainById(Number(id));
+        const record = await terrainService.getTerrainById(Number(id_terrain));
         if (!record) {
           setTerrain(null);
           setError("Terrain introuvable.");
@@ -86,7 +86,7 @@ const TerrainDetailPage = () => {
       }
     };
     void loadTerrain();
-  }, [id]);
+  }, [id_terrain]);
 
   if (loading) {
     return (
@@ -127,7 +127,7 @@ const TerrainDetailPage = () => {
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white">
-              Terrain n°{terrain.id}
+              Terrain n°{terrain.id_terrain}
             </h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Données enregistrées dans MATAC
@@ -155,7 +155,7 @@ const TerrainDetailPage = () => {
 
         <SectionCard step={1} title="Identification et localisation">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            <Field label="Identifiant du terrain" value={terrain.id} />
+            <Field label="Identifiant du terrain" value={terrain.id_terrain} />
             <Field label="Région" value={terrain.region || terrain.region_id} />
             <Field label="District" value={terrain.district || terrain.district_id} />
             <Field label="Commune" value={terrain.commune || terrain.commune_id} />
