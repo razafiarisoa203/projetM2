@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Swal from "sweetalert2";
 import { useFormData } from '../hooks/useFormData';
 import { useFileUpload } from '../hooks/useFileUpload';
+import { useParcelleImplantation } from '../hooks/useParcelleImplantation';
 import { alignmentService } from '../services/api/alignmentService';
 import { citoyenService } from '../services/api/citoyenService';
 import { authService } from '../services/api/authService';
@@ -93,10 +94,12 @@ function Allignement() {
   const [statutProprietaire, setStatutProprietaire] = useState('particulier');
   const [qualiteDemandeur, setQualiteDemandeur] = useState('proprietaire');
   const { formData, setFormData, handleInputChange, updateFormData } = useFormData(INITIAL_FORM_DATA);
-  const [regions] = useState([]);
-  const [communes] = useState([]);
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedCommune, setSelectedCommune] = useState('');
+  // Parcelle choisie à l'étape 1 : source de la région et de la commune (étape 2)
+  const [selectedParcelleId, setSelectedParcelleId] = useState('');
+  const [selectedParcelle, setSelectedParcelle] = useState(null);
+  const implantation = useParcelleImplantation(selectedParcelle, setSelectedRegion, setSelectedCommune);
   const [isLoadingUserData, setIsLoadingUserData] = useState(false);
   const [userDataLoaded, setUserDataLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -635,14 +638,18 @@ function Allignement() {
                     handleInputChange={handleInputChange}
                     terrainVerified={terrainVerified}
                     setTerrainVerified={setTerrainVerified}
+                    selectedTerrainId={selectedParcelleId}
+                    setSelectedTerrainId={setSelectedParcelleId}
+                    selectedTerrain={selectedParcelle}
+                    setSelectedTerrain={setSelectedParcelle}
                   />
                 )}
 
                 {/* ÉTAPE 2 — Choix d'implantation */}
                 {currentStep === 2 && (
                   <Step1Implantation
-                    regions={regions}
-                    communes={communes}
+                    parcelle={selectedParcelle}
+                    implantation={implantation}
                     selectedRegion={selectedRegion}
                     selectedCommune={selectedCommune}
                     setSelectedRegion={setSelectedRegion}

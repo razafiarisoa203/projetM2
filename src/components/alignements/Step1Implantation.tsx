@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { territoireService } from "../../services/api/territoireService";
 import Select from "react-select";
@@ -35,13 +35,14 @@ const SELECT_CLASSES = {
   noOptionsMessage: () => "px-3.5 py-3 text-sm font-normal text-slate-500 dark:text-gray-400",
 };
 
-const Step1Implantation = ({
+// Saisie manuelle : utilisée uniquement si la parcelle ne permet pas
+// de déterminer automatiquement la région et la commune.
+const ManualImplantation = ({
   selectedRegion,
   selectedCommune,
   setSelectedRegion,
   setSelectedCommune
 }) => {
-  const { t } = useTranslation();
   const [regions, setRegions] = useState([]);
   const [communes, setCommunes] = useState([]);
   const [loadingRegions, setLoadingRegions] = useState(true);
@@ -123,14 +124,7 @@ const Step1Implantation = ({
   }, [selectedRegion, regions, setSelectedCommune]);
 
   return (
-    <section className={`${CARD} lg:w-[calc(100vw-16rem-9.25rem)]`}>
-      <div className="mb-5">
-        <h3 className={TITLE}>
-          {t('alignment.choix_implantation') || "Choix d'implantation"}
-        </h3>
-        <p className={SUBTITLE}>Indiquez la région et la commune concernées par votre demande.</p>
-      </div>
-
+    <>
       {/* Message d'erreur global */}
       {error && (
         <div className="mb-4 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
@@ -157,6 +151,16 @@ const Step1Implantation = ({
               value: region.formatted_id || region.region_id || region.id,
               label: region.name
             }))}
+            value={
+              selectedRegion
+                ? {
+                    value: selectedRegion,
+                    label: regions.find(r =>
+                      (r.formatted_id || r.region_id || r.id) === selectedRegion
+                    )?.name || selectedRegion
+                  }
+                : null
+            }
             onChange={(option) => {
               console.log("Région sélectionnée:", option.value);
               setSelectedRegion(option.value);
@@ -226,6 +230,100 @@ const Step1Implantation = ({
       </div>
 
       </div>
+    </>
+  );
+};
+
+const ReadOnlyField = ({ label, value, loading }) => (
+  <div>
+    <span className={LABEL}>{label} *</span>
+    <div
+      className={`${SELECT_BOX} border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/60`}
+      aria-readonly="true"
+    >
+      {loading ? (
+        <>
+          <Loader2 className="animate-spin h-4 w-4 text-[#269745] mr-2" />
+          <span className="text-slate-500 dark:text-gray-400">Détermination en cours...</span>
+        </>
+      ) : (
+        <span className={value ? "font-medium text-slate-900 dark:text-white" : "text-slate-400 dark:text-gray-500"}>
+          {value || "Non déterminée"}
+        </span>
+      )}
+    </div>
+  </div>
+);
+
+const Step1Implantation = ({
+  parcelle,
+  implantation,
+  selectedRegion,
+  selectedCommune,
+  setSelectedRegion,
+  setSelectedCommune
+}) => {
+  const { t } = useTranslation();
+  const { status, error, regionName, communeName } = implantation;
+  const isLoading = status === 'loading';
+  const isResolved = status === 'resolved';
+  const showManual = status === 'idle' || status === 'error';
+
+  return (
+    <section className={`${CARD} lg:w-[calc(100vw-16rem-9.25rem)]`}>
+      <div className="mb-5">
+        <h3 className={TITLE}>
+          {t('alignment.choix_implantation') || "Choix d'implantation"}
+        </h3>
+        <p className={SUBTITLE}>
+          {parcelle
+            ? "La région et la commune sont reprises automatiquement de la parcelle sélectionnée à l'étape 1."
+            : "Indiquez la région et la commune concernées par votre demande."}
+        </p>
+      </div>
+
+      {!parcelle && (
+        <div className="mb-4 flex items-start gap-3 rounded-lg px-4 py-3.5 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span className="min-w-0 text-xs leading-5">
+            Aucune parcelle sélectionnée à l'étape 1. Sélectionnez un terrain concerné pour remplir
+            automatiquement ces champs, ou renseignez-les ci-dessous.
+          </span>
+        </div>
+      )}
+
+      {parcelle && status === 'error' && (
+        <div role="alert" className="mb-4 flex items-start gap-3 rounded-lg px-4 py-3.5 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span className="min-w-0 text-xs leading-5">
+            {error} Veuillez sélectionner la région et la commune manuellement.
+          </span>
+        </div>
+      )}
+
+      {(isLoading || isResolved) && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+            <ReadOnlyField label="Région" value={regionName} loading={isLoading} />
+            <ReadOnlyField label="Commune" value={communeName} loading={isLoading} />
+          </div>
+          {isResolved && (
+            <p className="mt-4 flex items-center gap-2 text-xs text-green-800 dark:text-green-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              Informations issues de la fiche terrain · lecture seule
+            </p>
+          )}
+        </>
+      )}
+
+      {showManual && (
+        <ManualImplantation
+          selectedRegion={selectedRegion}
+          selectedCommune={selectedCommune}
+          setSelectedRegion={setSelectedRegion}
+          setSelectedCommune={setSelectedCommune}
+        />
+      )}
     </section>
   );
 };

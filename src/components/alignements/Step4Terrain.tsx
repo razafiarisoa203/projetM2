@@ -57,8 +57,12 @@ const StatusBadge = ({ status }) => {
 };
 
 // Libellé d'un terrain, uniquement à partir des champs du Service Terrain
+// Identifiant tolérant : le Service Terrain peut nommer le champ différemment
+const getTerrainId = (terrain) =>
+  String(terrain?.id ?? terrain?.id_terrain ?? terrain?.terrain_id ?? "");
+
 const getTerrainLabel = (terrain) =>
-  [`Terrain ${terrain.id}`, terrain.fokontany, terrain.commune, terrain.district]
+  [`Terrain ${getTerrainId(terrain)}`, terrain.fokontany, terrain.commune, terrain.district]
     .filter(Boolean)
     .join(" · ");
 
@@ -70,6 +74,12 @@ const Step4Terrain = ({
   handleInputChange,
   terrainVerified,
   setTerrainVerified,
+  // Parcelle (Service Terrain) conservée par le parent : elle alimente
+  // automatiquement la région et la commune de l'étape « Choix d'implantation ».
+  selectedTerrainId,
+  setSelectedTerrainId,
+  selectedTerrain,
+  setSelectedTerrain,
 }) => {
   const [verificationMessage, setVerificationMessage] = useState("");
   const [terrainVisible, setTerrainVisible] = useState(false);
@@ -82,8 +92,6 @@ const Step4Terrain = ({
   const [terrains, setTerrains] = useState([]);
   const [terrainsLoading, setTerrainsLoading] = useState(true);
   const [terrainsError, setTerrainsError] = useState("");
-  const [selectedTerrainId, setSelectedTerrainId] = useState("");
-  const [selectedTerrain, setSelectedTerrain] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
 
@@ -104,26 +112,39 @@ const Step4Terrain = ({
   }, []);
 
   useEffect(() => {
-    setSelectedTerrain(null);
     setDetailError("");
     if (!selectedTerrainId) {
+      setSelectedTerrain(null);
       setDetailLoading(false);
       return;
     }
+    // Fiche déjà chargée (retour sur l'étape) : pas de nouvel appel
+    if (selectedTerrain && getTerrainId(selectedTerrain) === String(selectedTerrainId)) {
+      return;
+    }
+    // En attendant la fiche détaillée (ou si elle échoue), on s'appuie sur
+    // l'entrée de la liste, qui porte déjà région, commune, district et fokontany.
+    const fromList = terrains.find((t) => getTerrainId(t) === String(selectedTerrainId)) || null;
+    setSelectedTerrain(fromList);
     const controller = new AbortController();
     setDetailLoading(true);
     axiosConfig
       .get(`/serviceterrain/terrains/${selectedTerrainId}`, { signal: controller.signal })
-      .then(({ data }) => setSelectedTerrain(data))
+      .then(({ data }) => setSelectedTerrain({ ...fromList, ...data }))
       .catch((error) => {
         if (controller.signal.aborted) return;
         console.error("Erreur lors du chargement de la fiche terrain :", error);
-        setDetailError("Impossible de charger la fiche de ce terrain.");
+        setDetailError(
+          fromList
+            ? "La fiche détaillée est indisponible : seules les informations de la liste sont affichées."
+            : "Impossible de charger la fiche de ce terrain."
+        );
       })
       .finally(() => {
         if (!controller.signal.aborted) setDetailLoading(false);
       });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTerrainId]);
 
   // Quand on change de statut : reset la vérification pour "titre",
@@ -271,8 +292,8 @@ const Step4Terrain = ({
                 ? "Aucun terrain enregistré"
                 : "Sélectionnez un terrain"}
             </option>
-            {terrains.map((terrain) => (
-              <option key={terrain.id} value={terrain.id}>
+            {terrains.map((terrain, index) => (
+              <option key={`${getTerrainId(terrain)}-${index}`} value={getTerrainId(terrain)}>
                 {getTerrainLabel(terrain)}
               </option>
             ))}
@@ -326,7 +347,7 @@ const Step4Terrain = ({
               />
               <div className="space-y-5">
                 <dl className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                  <InfoItem label="Identifiant" value={selectedTerrain.id} mono />
+                  <InfoItem label="Identifiant" value={getTerrainId(selectedTerrain)} mono />
                   <InfoItem label="Identifiant topographique" value={selectedTerrain.id_topo} mono />
                   <InfoItem label="Identifiant domaine" value={selectedTerrain.id_domaine} mono />
                 </dl>
