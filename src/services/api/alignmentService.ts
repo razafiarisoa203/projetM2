@@ -17,24 +17,29 @@ const readStoredProfile = () => {
 
 const getCurrentCitizenId = async () => {
   const user = authService.getUserInfo() || {};
-  console.log("[alignmentService] getUserInfo() =", user);
+  const legacyUserId = user.id;
+  const storedProfile = readStoredProfile();
 
   let id =
     user.id_citizen ||
     user.citizen_id ||
     user.citizen?.id_citizen ||
-    readStoredProfile().id_citizen ||
-    user.id ||
+    storedProfile.id_citizen ||
+    storedProfile.citizen?.id_citizen ||
     null;
 
   // Repli : on demande le profil au serveur (/serviceauth/auth/profile)
   if (!id) {
-    console.warn("[alignmentService] id_citizen absent du token, appel du profil serveur...");
     const profile = await authService.getUserProfile();
-    console.log("[alignmentService] getUserProfile() =", profile);
-    id = profile?.id_citizen || profile?.citizen?.id_citizen || null;
+    id =
+      profile?.id_citizen ||
+      profile?.citizen_id ||
+      profile?.citizen?.id_citizen ||
+      profile?.data?.id_citizen ||
+      null;
   }
 
+  if (!id) id = legacyUserId || null;
   return id ? String(id).trim() : null;
 };
 
@@ -43,12 +48,61 @@ export const alignmentService = {
   getAllAlignment: async (mandataire = null) => {
     // Si aucun ID n'est fourni, on utilise celui du citoyen connecté
     const idMandataire = mandataire || (await getCurrentCitizenId());
+    if (!idMandataire) {
+      throw new Error("Impossible d'identifier le mandataire connecté.");
+    }
 
     try {
-      const response = await axiosConfig.get(
-        `/servicealignement/alignment?mandataire=${encodeURIComponent(idMandataire ?? "")}`
-      );
-      return response.data;
+      const limit = 100;
+      const alignments = [];
+      let page = 1;
+      let hasMorePages = true;
+
+      while (hasMorePages) {
+        const response = await axiosConfig.get("/servicealignement/alignment", {
+          params: {
+            mandataire: idMandataire,
+            limit,
+            page,
+          },
+        });
+        const body = response.data;
+        const result = body?.data ?? body;
+        const payload = result?.data ?? result;
+        const pageAlignments = Array.isArray(payload)
+          ? payload
+          : Array.isArray(result?.items)
+            ? result.items
+            : Array.isArray(payload?.items)
+              ? payload.items
+              : [];
+        alignments.push(...pageAlignments);
+
+        const pagination =
+          result?.meta?.pagination ??
+          result?.pagination ??
+          body?.meta?.pagination ??
+          body?.pagination;
+        const reportedPages =
+          pagination?.total_pages ??
+          pagination?.totalPages ??
+          result?.totalPages ??
+          body?.totalPages ??
+          result?.links?.totalpage ??
+          body?.links?.totalpage ??
+          (pagination?.total_items != null && pagination?.items_per_page
+            ? Math.ceil(pagination.total_items / pagination.items_per_page)
+            : null);
+        const totalPages =
+          reportedPages == null ? null : Number(reportedPages);
+        hasMorePages =
+          totalPages !== null && Number.isFinite(totalPages)
+            ? page < totalPages
+            : pageAlignments.length === limit;
+        page += 1;
+      }
+
+      return alignments;
     } catch (error) {
       if (error.response?.status === 404) {
         return [];
