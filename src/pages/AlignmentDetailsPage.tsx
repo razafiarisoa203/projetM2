@@ -73,14 +73,14 @@ const AlignmentDetailsPage = () => {
   // Fonction pour obtenir le badge de statut
   const getStatusBadge = (status) => {
     const statusConfig = {
-      'en_cours': { color: 'bg-yellow-100 text-yellow-800 border-yellow-200', text: 'En cours' },
-      'approuve': { color: 'bg-green-100 text-green-800 border-green-200', text: 'Approuvé' },
-      'rejete': { color: 'bg-red-100 text-red-800 border-red-200', text: 'Rejeté' },
-      'en_attente': { color: 'bg-blue-100 text-blue-800 border-blue-200', text: 'En attente' }
+      'en_cours': { color: 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800', text: 'En cours' },
+      'approuve': { color: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', text: 'Validé' },
+      'rejete': { color: 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800', text: 'Rejeté' },
+      'en_attente': { color: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800', text: 'En attente' }
     };
-    const config = statusConfig[status] || { color: 'bg-gray-100 text-gray-800 border-gray-200', text: status || 'Inconnu' };
+    const config = statusConfig[status] || { color: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700', text: status || 'Inconnu' };
     return (
-      <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border ${config.color}`}>
+      <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold border ${config.color}`}>
         {config.text}
       </span>
     );
@@ -343,14 +343,13 @@ const AlignmentDetailsPage = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex">
         <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
         {isMobile && isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30 lg:hidden"
-            style={{ pointerEvents: 'all' }}
+            className="fixed inset-0 bg-black/40 z-30 lg:hidden"
           ></div>
         )}
 
@@ -360,8 +359,8 @@ const AlignmentDetailsPage = () => {
             <div className="max-w-7xl mx-auto">
               <div className="flex items-center justify-center h-64">
                 <div className="text-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-lime-500 mx-auto"></div>
-                  <p className="mt-4 text-gray-600">Chargement des détails de l'alignement...</p>
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#269745] mx-auto"></div>
+                  <p className="mt-4 text-gray-600 dark:text-gray-400">Chargement des détails de l'alignement...</p>
                 </div>
               </div>
             </div>
@@ -373,14 +372,13 @@ const AlignmentDetailsPage = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 flex">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex">
         <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
         {isMobile && isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30 lg:hidden"
-            style={{ pointerEvents: 'all' }}
+            className="fixed inset-0 bg-black/40 z-30 lg:hidden"
           ></div>
         )}
 
@@ -388,16 +386,16 @@ const AlignmentDetailsPage = () => {
           <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
           <main className="flex-1 overflow-y-auto p-6">
             <div className="max-w-7xl mx-auto">
-              <div className="bg-red-50 border-l-4 border-red-500 p-4 mb-6">
+              <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 mb-6 rounded-r-lg">
                 <div className="flex">
                   <div className="flex-shrink-0">
                     <AlertCircle className="h-5 w-5 text-red-500" />
                   </div>
                   <div className="ml-3">
-                    <p className="text-sm text-red-700">{error}</p>
+                    <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
                     <button
                       onClick={fetchAlignmentDetails}
-                      className="mt-2 text-sm text-red-600 hover:text-red-800 font-medium"
+                      className="mt-2 text-sm text-red-600 dark:text-red-400 hover:underline font-medium"
                     >
                       Réessayer
                     </button>
@@ -413,14 +411,13 @@ const AlignmentDetailsPage = () => {
 
   if (!alignment) {
     return (
-      <div className="min-h-screen bg-gray-50 flex">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex">
         <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
         {isMobile && isSidebarOpen && (
           <div
             onClick={toggleSidebar}
-            className="fixed inset-0 bg-transparent z-30 lg:hidden"
-            style={{ pointerEvents: 'all' }}
+            className="fixed inset-0 bg-black/40 z-30 lg:hidden"
           ></div>
         )}
 
@@ -430,14 +427,14 @@ const AlignmentDetailsPage = () => {
             <div className="max-w-7xl mx-auto">
               <div className="text-center py-12">
                 <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-4 text-lg font-medium text-gray-900">Alignement non trouvé</h3>
-                <p className="mt-1 text-gray-500">
+                <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-white">Alignement non trouvé</h3>
+                <p className="mt-1 text-gray-500 dark:text-gray-400">
                   L'alignement demandé n'existe pas.
                 </p>
                 <div className="mt-6">
                   <button
                     onClick={() => navigate('/alignement-list')}
-                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium shadow-sm text-white bg-lime-600 hover:bg-lime-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-lime-500"
+                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-[#269745] hover:bg-[#1e7a38] transition-colors"
                   >
                     Retour à la liste
                   </button>
@@ -451,59 +448,58 @@ const AlignmentDetailsPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-green-50 flex">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex">
       <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
 
       {isMobile && isSidebarOpen && (
         <div
           onClick={toggleSidebar}
-          className="fixed inset-0 bg-transparent z-30 lg:hidden"
-          style={{ pointerEvents: 'all' }}
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
         ></div>
       )}
 
-      <div className="lg:ml-65 flex-1 flex flex-col overflow-hidden">
+      <div className="lg:ml-64 flex-1 flex flex-col overflow-hidden">
         <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
 
-        <main className="flex-1 overflow-y-auto p-0 mt-25">
+        <main className="flex-1 overflow-y-auto p-0">
           {/* Header avec breadcrumb */}
-          <div className="bg-green-50 p-6 mb-8 -mt-6">
-            <nav className="flex items-center text-sm text-gray-100 mb-6" aria-label="Breadcrumb">
-              <Link to="/" className="text-black">Accueil</Link>
-              <ChevronRight className="w-4 h-4 mx-2 text-black" />
-              <Link to="/dashboard" className="text-black">Dashboard</Link>
-              <ChevronRight className="w-4 h-4 mx-2 text-black" />
-              <Link to="/alignement-list" className="text-black">Alignements</Link>
-              <ChevronRight className="w-4 h-4 mx-2 text-black" />
-              <span className="text-black">Détails de l'alignement #{alignment.id_align}</span>
+          <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-6">
+            <nav className="flex items-center text-sm text-gray-500 dark:text-gray-400 mb-6" aria-label="Breadcrumb">
+              <Link to="/" className="hover:text-[#269745] transition-colors">Accueil</Link>
+              <ChevronRight className="w-4 h-4 mx-2" />
+              <Link to="/dashboard" className="hover:text-[#269745] transition-colors">Dashboard</Link>
+              <ChevronRight className="w-4 h-4 mx-2" />
+              <Link to="/alignement-list" className="hover:text-[#269745] transition-colors">Alignements</Link>
+              <ChevronRight className="w-4 h-4 mx-2" />
+              <span className="text-gray-900 dark:text-white">Détails de l'alignement #{alignment.id_align}</span>
             </nav>
 
             {/* En-tête avec informations principales */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 ml-4 mr-4 lg:ml-14 lg:mr-16">
-              <div className="flex items-center space-x-4">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+              <div className="flex items-center gap-4">
                 <button
                   onClick={() => navigate('/alignement-list')}
-                  className="p-2 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
+                  className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
                 >
-                  <ArrowLeft className="w-5 h-5 text-gray-600" />
+                  <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-300" />
                 </button>
                 <div>
-                  <h1 className="text-2xl font-bold text-gray-900">
+                  <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
                     Alignement #{alignment.id_align}
                   </h1>
-                  <div className="flex items-center space-x-4 mt-2">
+                  <div className="flex items-center gap-3 mt-2">
                     {getStatusBadge(alignment.status || 'en_attente')}
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-gray-600 dark:text-gray-400">
                       Créé le {formatDate(alignment.created_at)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center space-x-3 mt-4 lg:mt-0">
+              <div className="flex items-center gap-3">
                 <button
                   onClick={generatePDF}
-                  className="inline-flex items-center px-4 py-2 border border-red-600 text-sm font-medium rounded-lg text-red-600 bg-white hover:bg-red-50 hover:text-red-700 transition-colors"
+                  className="inline-flex items-center px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 >
                   <Download className="w-4 h-4 mr-2" />
                   Télécharger PDF
@@ -512,15 +508,15 @@ const AlignmentDetailsPage = () => {
             </div>
           </div>
 
-          <div className="bg-white -mt-10 pt-8 pb-12">
+          <div className="bg-white dark:bg-gray-800">
             {/* Navigation par onglets */}
-            <div className="ml-4 mr-4 lg:ml-20 lg:mr-20 border-b border-gray-200">
-              <nav className="-mb-px flex space-x-8">
+            <div className="border-b border-gray-200 dark:border-gray-700">
+              <nav className="-mb-px flex space-x-8 px-6">
                 <button
                   onClick={() => setActiveTab('general')}
-                  className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'general'
-                    ? 'border-lime-500 text-lime-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'general'
+                    ? 'border-[#269745] text-[#269745]'
+                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
                     }`}
                 >
                   <MapPin className="w-4 h-4 inline mr-2" />
@@ -528,9 +524,9 @@ const AlignmentDetailsPage = () => {
                 </button>
                 <button
                   onClick={() => setActiveTab('demandeur')}
-                  className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'demandeur'
-                    ? 'border-lime-500 text-lime-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'demandeur'
+                    ? 'border-[#269745] text-[#269745]'
+                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
                     }`}
                 >
                   <User className="w-4 h-4 inline mr-2" />
@@ -538,9 +534,9 @@ const AlignmentDetailsPage = () => {
                 </button>
                 <button
                   onClick={() => setActiveTab('terrain')}
-                  className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'terrain'
-                    ? 'border-lime-500 text-lime-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'terrain'
+                    ? 'border-[#269745] text-[#269745]'
+                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
                     }`}
                 >
                   <Home className="w-4 h-4 inline mr-2" />
@@ -548,9 +544,9 @@ const AlignmentDetailsPage = () => {
                 </button>
                 <button
                   onClick={() => setActiveTab('documents')}
-                  className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'documents'
-                    ? 'border-lime-500 text-lime-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'documents'
+                    ? 'border-[#269745] text-[#269745]'
+                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
                     }`}
                 >
                   <FileText className="w-4 h-4 inline mr-2" />
@@ -560,14 +556,14 @@ const AlignmentDetailsPage = () => {
             </div>
 
             {/* Contenu des onglets */}
-            <div className="ml-4 mr-4 lg:ml-20 lg:mr-20 mt-8">
+            <div className="p-6 lg:p-8">
 
               {/* Onglet Informations Générales */}
               {activeTab === 'general' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <MapPin className="w-5 h-5 mr-2 text-lime-600" />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <MapPin className="w-5 h-5 mr-2 text-[#269745]" />
                       Identification de la Demande
                     </h3>
                     <div className="space-y-4">
@@ -578,9 +574,9 @@ const AlignmentDetailsPage = () => {
                     </div>
                   </div>
 
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <Briefcase className="w-5 h-5 mr-2 text-lime-600" />
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <Briefcase className="w-5 h-5 mr-2 text-[#269745]" />
                       Informations Administratives
                     </h3>
                     <div className="space-y-4">
@@ -595,10 +591,10 @@ const AlignmentDetailsPage = () => {
 
               {/* Onglet Informations du Demandeur */}
               {activeTab === 'demandeur' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <User className="w-5 h-5 mr-2 text-lime-600" />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <User className="w-5 h-5 mr-2 text-[#269745]" />
                       Identité du Demandeur
                     </h3>
                     <div className="space-y-4">
@@ -610,9 +606,9 @@ const AlignmentDetailsPage = () => {
                     </div>
                   </div>
 
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <IdCard className="w-5 h-5 mr-2 text-lime-600" />
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <IdCard className="w-5 h-5 mr-2 text-[#269745]" />
                       Coordonnées et Profession
                     </h3>
                     <div className="space-y-4">
@@ -626,10 +622,10 @@ const AlignmentDetailsPage = () => {
 
               {/* Onglet Informations du Terrain */}
               {activeTab === 'terrain' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <Home className="w-5 h-5 mr-2 text-lime-600" />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <Home className="w-5 h-5 mr-2 text-[#269745]" />
                       Localisation du Terrain
                     </h3>
                     <div className="space-y-4">
@@ -646,9 +642,9 @@ const AlignmentDetailsPage = () => {
                     </div>
                   </div>
 
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <Building className="w-5 h-5 mr-2 text-lime-600" />
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <Building className="w-5 h-5 mr-2 text-[#269745]" />
                       Caractéristiques du Terrain
                     </h3>
                     <div className="space-y-4">
@@ -661,7 +657,7 @@ const AlignmentDetailsPage = () => {
                           <InfoRow label="Limites" value={alignment.terrain.limites} />
                         </>
                       ) : (
-                        <p className="text-gray-500 text-sm">Aucune information de terrain disponible</p>
+                        <p className="text-gray-500 dark:text-gray-400 text-sm">Aucune information de terrain disponible</p>
                       )}
                     </div>
                   </div>
@@ -670,10 +666,10 @@ const AlignmentDetailsPage = () => {
 
               {/* Onglet Documents et Références */}
               {activeTab === 'documents' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <FileText className="w-5 h-5 mr-2 text-lime-600" />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <FileText className="w-5 h-5 mr-2 text-[#269745]" />
                       Références Administratives
                     </h3>
                     <div className="space-y-4">
@@ -692,9 +688,9 @@ const AlignmentDetailsPage = () => {
                     </div>
                   </div>
 
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <FileText className="w-5 h-5 mr-2 text-lime-600" />
+                  <div className="bg-gray-50 dark:bg-gray-700/30 rounded-xl p-6 border border-gray-200 dark:border-gray-600">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
+                      <FileText className="w-5 h-5 mr-2 text-[#269745]" />
                       Pièces Jointes
                     </h3>
                     <div className="space-y-4">
@@ -702,15 +698,15 @@ const AlignmentDetailsPage = () => {
                         <div className="space-y-3">
                           {/* Certificat situation juridique */}
                           {alignment.id_cert_sit_jur && (
-                            <div className="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0">
-                              <span className="text-sm font-medium text-gray-900">
+                            <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-600 last:border-b-0">
+                              <span className="text-sm font-medium text-gray-900 dark:text-white">
                                 {alignment.id_cert_sit_jur}
                               </span>
                               <a
                                 href={viewJoinFiles({ filePath: alignment.id_cert_sit_jur })}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-lime-600 hover:text-lime-700 text-sm font-medium"
+                                className="text-[#269745] hover:text-[#1e7a38] text-sm font-medium transition-colors"
                               >
                                 Télécharger
                               </a>
@@ -720,15 +716,15 @@ const AlignmentDetailsPage = () => {
 
                           {/* Plan officiel */}
                           {alignment.id_plan_off && (
-                            <div className="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0">
-                              <span className="text-sm font-medium text-gray-900">
+                            <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-600 last:border-b-0">
+                              <span className="text-sm font-medium text-gray-900 dark:text-white">
                                 {alignment.id_plan_off}
                               </span>
                               <a
                                 href={viewJoinFiles({ filePath: alignment.id_plan_off })}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-lime-600 hover:text-lime-700 text-sm font-medium"
+                                className="text-[#269745] hover:text-[#1e7a38] text-sm font-medium transition-colors"
                                 download
                               >
                                 Télécharger
@@ -737,7 +733,7 @@ const AlignmentDetailsPage = () => {
                           )}
                         </div>
                       ) : (
-                        <p className="text-gray-500 text-sm">Aucune pièce jointe disponible</p>
+                        <p className="text-gray-500 dark:text-gray-400 text-sm">Aucune pièce jointe disponible</p>
                       )}
                     </div>
                   </div>
@@ -754,9 +750,9 @@ const AlignmentDetailsPage = () => {
 
 // Composant pour afficher une ligne d'information
 const InfoRow = ({ label, value }) => (
-  <div className="flex justify-between items-start py-2 border-b border-gray-200 last:border-b-0">
-    <span className="text-sm font-medium text-gray-600">{label}</span>
-    <span className="text-sm text-gray-900 text-right max-w-xs">{value || 'N/A'}</span>
+  <div className="flex justify-between items-start py-2 border-b border-gray-200 dark:border-gray-600 last:border-b-0">
+    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">{label}</span>
+    <span className="text-sm text-gray-900 dark:text-white text-right max-w-xs">{value || 'N/A'}</span>
   </div>
 );
 

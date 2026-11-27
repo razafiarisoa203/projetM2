@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Swal from "sweetalert2";
 import { useFormData } from '../hooks/useFormData';
 import { useFileUpload } from '../hooks/useFileUpload';
+import { useParcelleImplantation } from '../hooks/useParcelleImplantation';
 import { alignmentService } from '../services/api/alignmentService';
 import { citoyenService } from '../services/api/citoyenService';
 import { authService } from '../services/api/authService';
@@ -22,6 +23,7 @@ import Step2Demandeur from '../components/alignements/Step2Demandeur';
 import Step3Proprietaire from '../components/alignements/Step3Proprietaire';
 import Step4Terrain from '../components/alignements/Step4Terrain';
 import Step6Documents from '../components/alignements/Step6Documents';
+import Step7Recapitulatif from '../components/alignements/Step7Recapitulatif';
 import NavigationButtons from '../components/alignements/NavigationButtons';
 import MessageDisplay from '../components/alignements/MessageDisplay';
 import { notifyServiceTechniqueOnSubmission } from "../services/api/communeNotificationService";
@@ -92,10 +94,12 @@ function Allignement() {
   const [statutProprietaire, setStatutProprietaire] = useState('particulier');
   const [qualiteDemandeur, setQualiteDemandeur] = useState('proprietaire');
   const { formData, setFormData, handleInputChange, updateFormData } = useFormData(INITIAL_FORM_DATA);
-  const [regions] = useState([]);
-  const [communes] = useState([]);
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedCommune, setSelectedCommune] = useState('');
+  // Parcelle choisie à l'étape 1 : source de la région et de la commune (étape 2)
+  const [selectedParcelleId, setSelectedParcelleId] = useState('');
+  const [selectedParcelle, setSelectedParcelle] = useState(null);
+  const implantation = useParcelleImplantation(selectedParcelle, setSelectedRegion, setSelectedCommune);
   const [isLoadingUserData, setIsLoadingUserData] = useState(false);
   const [userDataLoaded, setUserDataLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -515,11 +519,12 @@ function Allignement() {
   // ============================================================
 
   const steps = [
-    { number: 1, title: t('alignment.identite_terrain'), active: true },
-    { number: 2, title: t('alignment.choix_implantation'), active: false },
-    { number: 3, title: t('alignment.renseignement_demandeur'), active: false },
-    { number: 4, title: t('alignment.coordonnees_proprietaire'), active: false },
-    { number: 5, title: t('alignment.documents_administratifs'), active: false },
+    { number: 1, title: 'Identité du Terrain', active: true },
+    { number: 2, title: 'Choix d\'implantation', active: false },
+    { number: 3, title: 'Renseignement du Demandeur', active: false },
+    { number: 4, title: 'Coordonnées du propriétaire', active: false },
+    { number: 5, title: 'Documents administratifs', active: false },
+    { number: 6, title: 'Récapitulatif & Paiement', active: false },
   ];
 
   // ============================================================
@@ -566,39 +571,41 @@ function Allignement() {
               </button>
             </div>
 
-            {/* ——— Barre d'étapes compacte en haut (sans scroll horizontal) ——— */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 px-4 py-3">
-              <ol className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            {/* ——— Barre d'étapes (Stepper) ——— */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 px-4 sm:px-6 py-4">
+              <ol className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 {steps.map((step, index) => {
                   const isCurrent = currentStep === step.number;
                   const isCompleted = currentStep > step.number;
                   const isClickable = step.number === 1 || terrainVerified;
 
                   return (
-                    <li key={step.number} className="flex items-center gap-2">
+                    <li key={step.number} className="flex items-center gap-2 flex-shrink-0">
                       <button
                         type="button"
                         onClick={() => handleStepClick(step.number)}
                         disabled={!isClickable}
-                        className={`flex items-center gap-2 text-left transition-colors ${
+                        className={`flex items-center gap-2.5 text-left transition-all ${
                           isClickable ? "cursor-pointer" : "cursor-not-allowed opacity-50"
                         }`}
                       >
                         <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
+                          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-sm sm:text-base font-bold shrink-0 transition-all ${
                             isCurrent
-                              ? "bg-[#269745] text-white"
+                              ? "bg-[#269745] text-white shadow-md"
                               : isCompleted
-                              ? "bg-emerald-50 dark:bg-emerald-900/40 text-[#269745] dark:text-emerald-400 border border-[#269745]/40"
-                              : "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
+                              ? "bg-emerald-100 dark:bg-emerald-900/50 text-[#269745] dark:text-emerald-400 border-2 border-[#269745]"
+                             : "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 border-2 border-gray-200 dark:border-gray-600"
                           }`}
                         >
-                          {isCompleted ? <Check className="w-3.5 h-3.5" /> : step.number}
+                          {isCompleted ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : step.number}
                         </span>
                         <span
-                          className={`text-xs font-medium ${
+                          className={`text-xs sm:text-sm font-medium ${
                             isCurrent
                               ? "text-gray-900 dark:text-white font-semibold"
+                              : isCompleted
+                              ? "text-[#269745] dark:text-emerald-400"
                               : "text-gray-500 dark:text-gray-400"
                           }`}
                         >
@@ -607,7 +614,7 @@ function Allignement() {
                       </button>
 
                       {index < steps.length - 1 && (
-                        <span className="hidden xl:inline-block w-4 h-px bg-gray-200 dark:bg-gray-700 ml-1" />
+                        <span className="hidden sm:inline-block w-6 h-px bg-gray-300 dark:bg-gray-600 ml-1" />
                       )}
                     </li>
                   );
@@ -631,14 +638,18 @@ function Allignement() {
                     handleInputChange={handleInputChange}
                     terrainVerified={terrainVerified}
                     setTerrainVerified={setTerrainVerified}
+                    selectedTerrainId={selectedParcelleId}
+                    setSelectedTerrainId={setSelectedParcelleId}
+                    selectedTerrain={selectedParcelle}
+                    setSelectedTerrain={setSelectedParcelle}
                   />
                 )}
 
                 {/* ÉTAPE 2 — Choix d'implantation */}
                 {currentStep === 2 && (
                   <Step1Implantation
-                    regions={regions}
-                    communes={communes}
+                    parcelle={selectedParcelle}
+                    implantation={implantation}
                     selectedRegion={selectedRegion}
                     selectedCommune={selectedCommune}
                     setSelectedRegion={setSelectedRegion}
@@ -678,6 +689,20 @@ function Allignement() {
                     fileInputRef={fileInputRef}
                     handleFileUpload={handleFileUpload}
                     setFiles={setFiles}
+                  />
+                )}
+
+                {/* ÉTAPE 6 — Récapitulatif & Paiement */}
+                {currentStep === 6 && (
+                  <Step7Recapitulatif
+                    formData={formData}
+                    files={files}
+                    statutTerrain={statutTerrain}
+                    statutProprietaire={statutProprietaire}
+                    qualiteDemandeur={qualiteDemandeur}
+                    selectedRegion={selectedRegion}
+                    selectedCommune={selectedCommune}
+                    setCurrentStep={setCurrentStep}
                   />
                 )}
 
