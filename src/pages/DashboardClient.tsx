@@ -119,6 +119,35 @@ const formatRelativeDate = (dateString) => {
   return formatDate(dateString);
 };
 
+const normalizeStatus = (status) =>
+  String(status ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .trim();
+
+const getStatusCategory = (status) => {
+  const normalized = normalizeStatus(status);
+  if (!normalized) return "unknown";
+  if (normalized.includes("rejet") || normalized.includes("refus")) {
+    return "rejected";
+  }
+  if (normalized.includes("attente")) return "pending";
+  if (normalized.includes("cours")) return "in_progress";
+  if (normalized.includes("recu")) return "received";
+  if (
+    normalized.includes("approuv") ||
+    normalized.includes("valid") ||
+    normalized === "traite" ||
+    normalized.startsWith("traite ") ||
+    normalized.includes("delivr")
+  ) {
+    return "approved";
+  }
+  return "unknown";
+};
+
 const DashboardClient = () => {
   const [alignments, setAlignments] = useState([]);
   const [constructions, setConstructions] = useState([]);
@@ -194,7 +223,7 @@ const DashboardClient = () => {
 
   // Badge de statut (pastille colorée, comme sur le design)
   const getStatusBadge = (status) => {
-    const normalized = (status || "").toLowerCase().trim();
+    const category = getStatusCategory(status);
 
     let config = {
       bg: "bg-gray-100 dark:bg-gray-700",
@@ -203,37 +232,28 @@ const DashboardClient = () => {
       label: status || "Inconnu",
     };
 
-    if (
-      normalized.includes("cours") ||
-      normalized === "reçu" ||
-      normalized === "reçus"
-    ) {
+    if (category === "in_progress" || category === "received") {
       config = {
         bg: "bg-amber-50 dark:bg-amber-900/30",
         text: "text-amber-800 dark:text-amber-300",
         dot: "bg-amber-500",
         label: "En cours",
       };
-    } else if (
-      normalized.includes("approuv") ||
-      normalized.includes("valid") ||
-      normalized === "traite" ||
-      normalized === "traité"
-    ) {
+    } else if (category === "approved") {
       config = {
         bg: "bg-emerald-50 dark:bg-emerald-900/30",
         text: "text-emerald-700 dark:text-emerald-300",
         dot: "bg-emerald-500",
         label: "Validé",
       };
-    } else if (normalized.includes("rejet") || normalized.includes("refus")) {
+    } else if (category === "rejected") {
       config = {
         bg: "bg-red-50 dark:bg-red-900/30",
         text: "text-red-700 dark:text-red-300",
         dot: "bg-red-500",
         label: "Rejeté",
       };
-    } else if (normalized.includes("attente")) {
+    } else if (category === "pending") {
       config = {
         bg: "bg-blue-50 dark:bg-blue-900/30",
         text: "text-blue-700 dark:text-blue-300",
@@ -264,7 +284,7 @@ const DashboardClient = () => {
         alignment.qualite_demandeur ||
         "N/A",
       date: alignment.created_at,
-      status: alignment.status || alignment.statut_alignement || "en_attente",
+      status: alignment.statut_alignement || alignment.status || "",
       data: alignment,
     }));
 
@@ -275,7 +295,7 @@ const DashboardClient = () => {
       typeKey: "construction",
       nom: construction.nomProprietaire || "N/A",
       date: construction.created_at,
-      status: construction.statut_construction || "en_attente",
+      status: construction.statut_construction || construction.status || "",
       data: construction,
     }));
 
@@ -294,19 +314,13 @@ const DashboardClient = () => {
       request.reference?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       request.nom?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const normalizedStatus = (request.status || "").toLowerCase();
+    const statusCategory = getStatusCategory(request.status);
     const matchesStatus =
       selectedStatus === "tous" ||
       (selectedStatus === "en_cours" &&
-        (normalizedStatus.includes("cours") ||
-          normalizedStatus.includes("reçu"))) ||
-      (selectedStatus === "valide" &&
-        (normalizedStatus.includes("approuv") ||
-          normalizedStatus.includes("valid") ||
-          normalizedStatus.includes("trait"))) ||
-      (selectedStatus === "rejete" &&
-        (normalizedStatus.includes("rejet") ||
-          normalizedStatus.includes("refus")));
+        ["in_progress", "received"].includes(statusCategory)) ||
+      (selectedStatus === "valide" && statusCategory === "approved") ||
+      (selectedStatus === "rejete" && statusCategory === "rejected");
 
     const matchesType =
       selectedType === "tous" || request.typeKey === selectedType;
@@ -316,22 +330,23 @@ const DashboardClient = () => {
 
   // Stats
   const stats = {
-    dossiersEnAttente: allRequests.filter((r) => {
-      const s = (r.status || "").toLowerCase();
-      return (
-        s.includes("attente") ||
-        s.includes("cours") ||
-        s.includes("reçu")
-      );
-    }).length,
-    permisDelivres: constructions.filter((c) => {
-      const s = (c.statut_construction || "").toLowerCase();
-      return s.includes("trait") || s.includes("approuv") || s.includes("valid");
-    }).length,
-    alignementsValides: alignments.filter((a) => {
-      const s = (a.status || a.statut_alignement || "").toLowerCase();
-      return s.includes("approuv") || s.includes("valid");
-    }).length,
+    dossiersEnAttente: allRequests.filter((request) =>
+      ["pending", "in_progress", "received"].includes(
+        getStatusCategory(request.status)
+      )
+    ).length,
+    permisDelivres: constructions.filter(
+      (construction) =>
+        getStatusCategory(
+          construction.statut_construction || construction.status
+        ) === "approved"
+    ).length,
+    alignementsValides: alignments.filter(
+      (alignment) =>
+        getStatusCategory(
+          alignment.statut_alignement || alignment.status
+        ) === "approved"
+    ).length,
     remblayages: 0,
   };
 
