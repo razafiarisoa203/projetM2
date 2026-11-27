@@ -1,0 +1,752 @@
+# Guide d’intégration frontend — Service Terrain
+
+Contrat d’API v1 : enveloppes **JSend** (`status` / `data` / `error` / `meta`) et pagination simple (`search`, `sortBy`, `sortOrder`, `limit`, `page`).
+
+Ce document est **autonome** : URL, contrat de réponse, validation, références externes, pagination, endpoints, erreurs, types TypeScript, client `fetch`, hooks React Query et checklist.
+
+---
+
+## 1. Accès rapide
+
+| Élément | Valeur |
+|---|---|
+| Base URL (développement) | `http://localhost:3004/serviceterrain` |
+| Base URL (production) | `https://<gateway>/serviceterrain` |
+| Swagger UI | `http://localhost:3004/serviceterrain/docs` |
+| OpenAPI JSON | `http://localhost:3004/serviceterrain/docs-json` |
+| Health check | `GET /serviceterrain/health` |
+| Content-Type | `application/json; charset=utf-8` |
+| Préfixe global | `/serviceterrain` (déjà inclus dans la base URL ci-dessus) |
+
+Toutes les routes ci-dessous sont **relatives à la base URL**. Ne pas ajouter une seconde fois le préfixe.
+
+### Résumé des endpoints
+
+| Méthode | Route | Description | Succès |
+|---|---|---|---|
+| `GET` | `/terrains` | Liste paginée | `200` |
+| `POST` | `/terrains` | Créer un terrain | `201` |
+| `GET` | `/terrains/:id_terrain` | Détail (`:id_terrain` chaîne) | `200` |
+| `PATCH` | `/terrains/:id_terrain` | Mise à jour partielle | `200` |
+| `DELETE` | `/terrains/:id_terrain` | Suppression | `200` |
+| `GET` | `/health` | Health check | `200` |
+
+### Dépendances externes
+
+Le service valide les références à la création et à la mise à jour. Côté frontend, prévoir les écrans de sélection correspondants :
+
+| Dépendance | URL configurée (dev) | Utilisation |
+|---|---|---|
+| Service Territoire | `https://gateway.tsirylab.com/serviceterritoire-v2` | Commune, région, district, fokontany ; fournit aussi les libellés affichés dans les réponses |
+| Service Topographie | `http://localhost:3003/servicetopographie` | Vérifie `id_topo` via `GET /topos/:id` |
+| Service Domaine | `http://localhost:3002/servicedomaine` | Vérifie `id_domaine` via `GET /domaines/:id` |
+
+Si une URL n’est pas configurée ou si un service externe est injoignable, le terrain renvoie `502 BAD_GATEWAY`.
+
+### En-têtes et CORS
+
+| En-tête | Rôle |
+|---|---|
+| `Content-Type: application/json` | Obligatoire sur `POST` / `PATCH` |
+| `X-Request-Id: <id>` | Optionnel en entrée (8–128 caractères `[A-Za-z0-9._:-]`), sinon UUID v4 ; **toujours renvoyé** en réponse |
+| `Accept: application/json` | Recommandé |
+
+CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`, en-têtes `Content-Type, Accept, Authorization, X-Requested-With`, `credentials: true`, préflight `OPTIONS` en `204` (max-age `600`).
+
+> Swagger déclare un schéma `bearer JWT`, mais **aucune route n’est protégée** côté service : l’authentification est assurée par la gateway si nécessaire.
+
+---
+
+## 2. Contrat de réponse
+
+### Succès — ressource unitaire
+
+```json
+{
+  "status": "success",
+  "data": {
+    "id_terrain": "1A",
+    "region_id": "524400000000",
+    "district_id": "524490000000",
+    "commune_id": "524490220000",
+    "fokontany_id": "524490220001",
+    "id_topo": "1A",
+    "id_domaine": "1A",
+    "status_terrain": "ACTIF",
+    "designation_terrain": "Parcelle Ankeniheny",
+    "localisation_adresse": "À proximité de la voie locale d'Ankeniheny, à environ 100 m du carrefour de Tanjombato.",
+    "type_terrain": "Urbain",
+    "nature_terrain": "Terrain nu",
+    "statut_foncier": "Titré",
+    "usage_actuel": "Habitation",
+    "region": "Analamanga",
+    "district": "Antananarivo",
+    "commune": "Antananarivo",
+    "fokontany": "Ankeniheny",
+    "fokontanys": [
+      { "formatted_id": "524490220001", "name": "Ankeniheny" },
+      { "formatted_id": "524490220002", "name": "Tanjombato" }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-11-27T10:15:30Z",
+    "request_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+  }
+}
+```
+
+**Points importants**
+
+- Les six champs descriptifs (`designation_terrain`, `localisation_adresse`, `type_terrain`, `nature_terrain`, `statut_foncier`, `usage_actuel`) sont **optionnels et nullable** (`null` si non renseignés). Prévoir un tiret `—` dans les tableaux.
+- `status_terrain` vaut `"ACTIF"` par défaut à la création.
+- Les cinq champs `region`, `district`, `commune`, `fokontany`, `fokontanys` ne sont **pas stockés** : ils sont enrichis à partir du service Territoire à chaque lecture (`GET` liste et détail, et après `POST`/`PATCH`).
+- `region`, `district`, `commune`, `fokontany` sont des libellés (`string | null`). `fokontanys` est la liste des fokontany de la commune (tableau d’objets `{ formatted_id, name, ... }`) : l’utiliser pour alimenter un `<select>` sans appel supplémentaire.
+- Si le service Territoire est momentanément indisponible lors d’un `GET`, la lecture échoue en `502 BAD_GATEWAY` : prévoir un état « données partiellement indisponibles ».
+
+### Succès — collection paginée (`GET /terrains`)
+
+```json
+{
+  "status": "success",
+  "data": [ /* Terrain[] enrichis (voir ci-dessus) */ ],
+  "meta": {
+    "timestamp": "2026-11-27T10:15:30Z",
+    "request_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "pagination": {
+      "total_items": 8,
+      "item_count": 8,
+      "items_per_page": 10,
+      "total_pages": 1,
+      "current_page": 1,
+      "has_next_page": false,
+      "has_previous_page": false
+    },
+    "filters_applied": { "search": "Ankeniheny" },
+    "sort_applied": ["id_terrain"]
+  },
+  "links": {
+    "self": "http://localhost:3004/serviceterrain/terrains?sortBy=id_terrain&sortOrder=ASC&limit=10&page=1",
+    "first": "http://localhost:3004/serviceterrain/terrains?sortBy=id_terrain&sortOrder=ASC&limit=10&page=1",
+    "prev": null,
+    "next": null,
+    "last": "http://localhost:3004/serviceterrain/terrains?sortBy=id_terrain&sortOrder=ASC&limit=10&page=1",
+    "nextpage": null,
+    "previouspage": null,
+    "limit": 10,
+    "totalpage": 1
+  }
+}
+```
+
+**Champs de `meta.pagination`**
+
+| Champ | Type | Signification |
+|---|---|---|
+| `total_items` | number | Nombre total de terrains correspondant à la recherche |
+| `item_count` | number | Nombre d’éléments dans `data` pour cette page |
+| `items_per_page` | number | Taille de page effective |
+| `total_pages` | number | `ceil(total_items / items_per_page)`, `0` si vide |
+| `current_page` | number | Page courante (1-based) |
+| `has_next_page` | boolean | `current_page < total_pages` |
+| `has_previous_page` | boolean | `current_page > 1` |
+
+**Champs de `links`**
+
+| Champ | Type | Signification |
+|---|---|---|
+| `self`, `first`, `last` | string | URL absolues de la page courante / première / dernière |
+| `prev`, `next` | string \| null | URL de la page précédente / suivante, `null` si absente |
+| `nextpage` | number \| null | Numéro de la page suivante |
+| `previouspage` | number \| null | Numéro de la page précédente |
+| `limit` | number | Taille de page effective |
+| `totalpage` | number | Nombre total de pages (`0` si vide) |
+
+Les URL sont reconstruites depuis `X-Forwarded-Proto` / `X-Forwarded-Host` si présents, sinon depuis la requête. Elles **conservent `search`, `sortBy`, `sortOrder`** et ne modifient que `page` / `limit`.
+
+### Erreur
+
+```json
+{
+  "status": "error",
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Les données fournies sont invalides",
+    "details": [
+      { "field": "type_terrain", "issue": "type_terrain must be one of the following values: Urbain, Rural" }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-11-27T10:15:30Z",
+    "request_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+  }
+}
+```
+
+### Règles garanties
+
+- `status` (`success` | `error`) est **toujours** présent ; une erreur n’est **jamais** un `200`.
+- Une liste vide reste un **200** avec `data: []`, `total_items: 0`, `total_pages: 0`, `prev`/`next`/`nextpage`/`previouspage` à `null`.
+- `meta.timestamp` : ISO 8601 UTC **sans millisecondes** (`YYYY-MM-DDTHH:mm:ssZ`).
+- `meta.request_id` : repris de `X-Request-Id` si valide, sinon UUID v4 ; idem dans le header de réponse.
+- `error.details` est `[{ field, issue }]` (parfois vide). Aucune stack trace, requête SQL ou donnée interne n’est exposée, même en 500.
+- Les clés racines `status` / `data` / `error` / `meta` sont stables ; les noms de champs métier restent en `snake_case`.
+
+---
+
+## 3. Pagination, tri et recherche
+
+Cinq paramètres **plats**, tous optionnels — aucun filtre structuré :
+
+| Paramètre | Défaut | Description |
+|---|---|---|
+| `search` | — | OR `ILIKE %texte%` insensible à la casse sur les 8 champs ci-dessous. Aucun joker à fournir. |
+| `sortBy` | `id_terrain` | **Un seul** champ de tri, obligatoirement dans la whitelist de tri. |
+| `sortOrder` | `ASC` | `ASC` ou `DESC` (casse indifférente). |
+| `limit` | `10` | Éléments par page, plafonnés à `100`. |
+| `page` | `1` | Page 1-based. |
+
+### Whitelists distinctes
+
+**Tri (`sortBy`) — 14 champs :**
+
+```text
+id_terrain, region_id, district_id, commune_id, fokontany_id,
+id_topo, id_domaine, status_terrain,
+designation_terrain, localisation_adresse, type_terrain,
+nature_terrain, statut_foncier, usage_actuel
+```
+
+**Recherche (`search`) — 8 champs :**
+
+```text
+id_terrain, designation_terrain, localisation_adresse, type_terrain,
+nature_terrain, statut_foncier, usage_actuel, commune_id
+```
+
+> Les champs triables mais **non recherchables** (`region_id`, `district_id`, `fokontany_id`, `id_topo`, `id_domaine`, `status_terrain`) ne sont pas couverts par `search` : prévoir un filtrage côté client si nécessaire. Les libellés enrichis (`region`, `commune`, etc.) ne sont pas triables ni recherchables non plus.
+
+### Normalisation exacte
+
+| Cas | Comportement |
+|---|---|
+| `limit=0`, `limit=-5`, `limit=abc` | Ramena à `10` |
+| `limit=500` | Ramena à `100` (aucune erreur) |
+| `page=0`, `page=-2`, `page=abc` | Ramena à `1` |
+| Paramètre répété | La **dernière** valeur est utilisée |
+| `sortOrder=desc` | Accepté, normalisé en `DESC` |
+| `sortOrder=UP` | `400 INVALID_QUERY_PARAM`, `details[0].field = "sortOrder"` |
+| `sortBy=secret` | `400 INVALID_QUERY_PARAM`, `details[0].field = "sortBy"` |
+| `search=` ou espaces seuls | Aucun filtre, `filters_applied = {}` |
+| `search= Ankeniheny ` | Espaces supprimés ; recherche insensible à la casse |
+
+`skip = (page - 1) * limit`. Anciennes syntaxes `filter[...]`, `search[champ]`, `search[champ][op]`, `sort=-a,b` : **plus interprétées**.
+
+### Exemples
+
+```text
+GET /serviceterrain/terrains?search=ankeniheny
+GET /serviceterrain/terrains?search=Ankeniheny&sortBy=designation_terrain&sortOrder=DESC&page=2&limit=50
+GET /serviceterrain/terrains?sortBy=statut_foncier&sortOrder=ASC
+```
+
+```ts
+const params = new URLSearchParams({
+  search: 'Ankeniheny',
+  sortBy: 'designation_terrain',
+  sortOrder: 'DESC',
+  page: '1',
+  limit: '10',
+});
+
+const response = await fetch(`${BASE}/terrains?${params}`);
+```
+
+`URLSearchParams` encode automatiquement espaces et accents. `%` et `_` sont des jokers SQL : échappez-les côté client pour une correspondance littérale.
+
+### Métadonnées de retour
+
+- `meta.filters_applied` : `{"search":"ankeniheny"}` si un terme est fourni, sinon `{}`.
+- `meta.sort_applied` : `["id_terrain"]` ou `["-designation_terrain"]` pour un tri `DESC`.
+- `links` : conserve `search`, `sortBy`, `sortOrder` et ne modifie que `page` / `limit` ; fournit aussi `nextpage`, `previouspage`, `limit`, `totalpage` (voir §2).
+
+---
+
+## 4. Endpoints en détail
+
+### `GET /terrains` — liste paginée
+
+Aucun paramètre requis. Voir §2 et §3. Chaque élément est enrichi via le service Territoire (les réponses commune sont mises en cache 10 minutes côté serveur ; les erreurs ne sont pas mises en cache).
+
+```bash
+curl "http://localhost:3004/serviceterrain/terrains?search=Ankeniheny&sortBy=designation_terrain&sortOrder=DESC&limit=10&page=1" \
+  -H 'X-Request-Id: front-abc123'
+```
+
+### `POST /terrains` — création
+
+#### Champs requis
+
+| Champ | Type JSON | Validation | Exemple | Rôle |
+|---|---|---|---|---|
+| `id_terrain` | string | `IsString`, `IsNotEmpty`, unique | `"1A"` | Clé primaire, saisie manuellement |
+| `region_id` | string | `IsString`, `IsNotEmpty` | `"524400000000"` | Doit correspondre à la région de la commune |
+| `district_id` | string | `IsString`, `IsNotEmpty` | `"524490000000"` | Doit correspondre au district de la commune |
+| `commune_id` | string | `IsString`, `IsNotEmpty` | `"524490220000"` | Doit exister dans le service Territoire |
+| `fokontany_id` | string | `IsString`, `IsNotEmpty` | `"524490220001"` | Doit appartenir à la commune (obligatoire à l’écriture) |
+| `id_topo` | string | `IsString`, `IsNotEmpty` | `"1A"` | Doit exister dans le service Topographie |
+| `id_domaine` | string | `IsString`, `IsNotEmpty` | `"1A"` | Doit exister dans le service Domaine |
+
+> Bien que `fokontany_id` soit nullable en base (`null` possible sur des données historiques), il est **requis** dans le DTO de création : le champ doit être envoyé.
+
+#### Champs optionnels
+
+| Champ | Type JSON | Valeurs / exemple | Validation |
+|---|---|---|---|
+| `status_terrain` | string | `"ACTIF"` par défaut | `IsString`, `IsOptional` |
+| `designation_terrain` | string | `"Parcelle Ankeniheny"` | `IsString`, `IsOptional` |
+| `localisation_adresse` | string | `"À proximité de la voie locale…"` | `IsString`, `IsOptional` |
+| `type_terrain` | enum | **`Urbain`** ou **`Rural`** | `IsIn(['Urbain','Rural'])` |
+| `nature_terrain` | enum | **`Terrain nu`** ou **`Bâti`** | `IsIn(['Terrain nu','Bâti'])` |
+| `statut_foncier` | enum | **`Titré`**, **`cadastré`**, **`certifié`**, **`non titré`** | `IsIn([...])` |
+| `usage_actuel` | string | `Habitation`, `agriculture`, `commerce`, `industrie`, etc. | `IsString`, `IsOptional` : **texte libre**, la liste Swagger est indicative et non bloquante |
+
+> Respecter la **casse exacte** des trois enums bloquants (`Urbain`, `Terrain nu`, `Titré`, …). Une valeur hors liste est rejetée en `400 VALIDATION_ERROR` avec le champ concerné dans `details`. `usage_actuel`, lui, accepte n’importe quelle chaîne.
+
+Le pipe global applique `whitelist: true` + `forbidNonWhitelisted: true` : toute clé inconnue (ex. `region` au lieu de `region_id`) est rejetée.
+
+#### Vérification des références
+
+À la création, le service vérifie **en parallèle** :
+
+1. `GET {TERRITOIRE_URL}/communes/{commune_id}` → la commune doit exister, sa région et son district doivent correspondre à `region_id` / `district_id`, et `fokontany_id` doit figurer dans `fokotanys`.
+2. `GET {TOPO_URL}/topos/{id_topo}` → le topo doit exister.
+3. `GET {DOMAINE_URL}/domaines/{id_domaine}` → le domaine doit exister.
+
+```bash
+curl -X POST http://localhost:3004/serviceterrain/terrains \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "id_terrain": "1A",
+    "region_id": "524400000000",
+    "district_id": "524490000000",
+    "commune_id": "524490220000",
+    "fokontany_id": "524490220001",
+    "id_topo": "1A",
+    "id_domaine": "1A",
+    "designation_terrain": "Parcelle Ankeniheny",
+    "localisation_adresse": "À proximité de la voie locale d'\''Ankeniheny, à environ 100 m du carrefour de Tanjombato.",
+    "type_terrain": "Urbain",
+    "nature_terrain": "Terrain nu",
+    "statut_foncier": "Titré",
+    "usage_actuel": "Habitation"
+  }'
+```
+
+Réponse `201` : enveloppe avec `data` = terrain enrichi (cf. §2). Réponses d’erreur : `400 VALIDATION_ERROR`, `400 BAD_REQUEST` (incohérence région/district), `404 NOT_FOUND` (commune, fokontany, topo ou domaine inexistant), `409 CONFLICT` / `CONFLICT_ERROR` (`id_terrain` existant), `502 BAD_GATEWAY` (service externe indisponible).
+
+### `GET /terrains/:id_terrain` — détail
+
+`:id_terrain` est une **chaîne** : `/terrains/1A`. Utiliser `encodeURIComponent()` pour les identifiants contenant des caractères spéciaux. Réponses : `200` (terrain enrichi), `404 NOT_FOUND`, `502 BAD_GATEWAY`.
+
+### `PATCH /terrains/:id_terrain` — mise à jour partielle
+
+`UpdateTerrainDto = PartialType(OmitType(CreateTerrainDto, ['id_terrain']))` : tous les champs de `POST` sauf `id_terrain` sont acceptés, chacun optionnel. **La clé primaire n’est pas modifiable** : l’envoyer donne `400 VALIDATION_ERROR`.
+
+Le service reconstruit la référence complète en combinant les valeurs fournies et les valeurs existantes, puis **rejoue toutes les vérifications externes**. Modifier `commune_id` exige donc des `region_id` / `district_id` / `fokontany_id` cohérents avec la nouvelle commune.
+
+```bash
+curl -X PATCH http://localhost:3004/serviceterrain/terrains/1A \
+  -H 'Content-Type: application/json' \
+  -d '{"designation_terrain":"Nouvelle désignation","statut_foncier":"cadastré"}'
+```
+
+Réponses : `200` (terrain enrichi), `400 VALIDATION_ERROR`, `400 BAD_REQUEST`, `404 NOT_FOUND`, `409 CONFLICT_ERROR`, `502 BAD_GATEWAY`.
+
+### `DELETE /terrains/:id_terrain` — suppression
+
+```json
+{
+  "status": "success",
+  "data": {
+    "message": "Terrain supprimé avec succès",
+    "id_terrain": "1A"
+  },
+  "meta": { "timestamp": "…Z", "request_id": "…" }
+}
+```
+
+Réponses : `200`, `404 NOT_FOUND`. La suppression ne contacte pas les services externes.
+
+### `GET /health`
+
+```json
+{
+  "status": "success",
+  "data": { "status": "ok" },
+  "meta": { "timestamp": "…Z", "request_id": "…" }
+}
+```
+
+> Le health check passe également par l’enveloppe standard : lire `data.status`, pas la racine.
+
+---
+
+## 5. Codes d’erreur
+
+| HTTP | `error.code` | Cas typique |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Champ requis manquant, enum invalide (`type_terrain: "Sous-sol"`), clé inconnue dans le corps |
+| 400 | `BAD_REQUEST` | La commune n’appartient pas à la région/district fournis |
+| 400 | `INVALID_QUERY_PARAM` | `?sortBy=secret` ou `?sortOrder=UP` |
+| 401 | `UNAUTHORIZED` | Refus d’accès (gateway) |
+| 403 | `FORBIDDEN` | Accès interdit (gateway) |
+| 404 | `NOT_FOUND` | Terrain, commune, fokontany, topo ou domaine introuvable |
+| 404 | `ENTITY_NOT_FOUND` | Entité introuvable via TypeORM |
+| 405 | `METHOD_NOT_ALLOWED` | Méthode HTTP non supportée |
+| 409 | `CONFLICT` | `id_terrain` déjà utilisé (vérification explicite du service) |
+| 409 | `CONFLICT_ERROR` | Violation d’unicité PostgreSQL (`23505`) |
+| 413 | `PAYLOAD_TOO_LARGE` | Corps trop volumineux |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` incorrect |
+| 422 | `UNPROCESSABLE_ENTITY` | Corps incompréhensible |
+| 429 | `TOO_MANY_REQUESTS` | Limitation de débit (gateway) |
+| 500 | `INTERNAL_SERVER_ERROR` | Erreur interne (SQL jamais exposée) |
+| 502 | `BAD_GATEWAY` | Service Territoire / Topographie / Domaine indisponible ou non configuré |
+| 503 | `SERVICE_UNAVAILABLE` | Service indisponible |
+| 504 | `GATEWAY_TIMEOUT` | Timeout gateway |
+
+**Conseils UI**
+
+- Pré-remplir `region_id` et `district_id` à partir de la commune sélectionnée (fournis par le service Territoire) pour éviter les `400 BAD_REQUEST` de cohérence.
+- Alimenter le `<select>` de fokontany avec `fokontanys` renvoyé par le service (détail d’un terrain) ou avec l’endpoint Territoire équivalent.
+- Afficher un état dédié « service de référence indisponible » sur `502` ; un `404` sur une référence doit inviter à rafraîchir la liste de sélection.
+
+---
+
+## 6. Types TypeScript (à copier)
+
+```ts
+export interface ApiMeta {
+  timestamp: string; // YYYY-MM-DDTHH:mm:ssZ
+  request_id: string;
+}
+
+export interface ApiPagination {
+  total_items: number;
+  item_count: number;
+  items_per_page: number;
+  total_pages: number;
+  current_page: number;
+  has_next_page: boolean;
+  has_previous_page: boolean;
+}
+
+export interface ApiLinks {
+  self: string;
+  first: string;
+  prev: string | null;
+  next: string | null;
+  last: string;
+  nextpage: number | null;
+  previouspage: number | null;
+  limit: number;
+  totalpage: number;
+}
+
+export interface ApiSuccess<T> {
+  status: 'success';
+  data: T;
+  meta: ApiMeta;
+}
+
+export interface ApiList<T> {
+  status: 'success';
+  data: T[];
+  meta: ApiMeta & {
+    pagination: ApiPagination;
+    filters_applied: Record<string, unknown>;
+    sort_applied: string[];
+  };
+  links: ApiLinks;
+}
+
+export interface ApiErrorDetail {
+  field: string;
+  issue: string;
+}
+
+export interface ApiErrorBody {
+  status: 'error';
+  error: { code: string; message: string; details: ApiErrorDetail[] };
+  meta: ApiMeta;
+}
+
+export const TYPE_TERRAIN = ['Urbain', 'Rural'] as const;
+export const NATURE_TERRAIN = ['Terrain nu', 'Bâti'] as const;
+export const STATUT_FONCIER = ['Titré', 'cadastré', 'certifié', 'non titré'] as const;
+
+export type TypeTerrain = (typeof TYPE_TERRAIN)[number];
+export type NatureTerrain = (typeof NATURE_TERRAIN)[number];
+export type StatutFoncier = (typeof STATUT_FONCIER)[number];
+
+export interface TerritoryItem {
+  formatted_id: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+export interface Terrain {
+  id_terrain: string;
+  region_id: string;
+  district_id: string;
+  commune_id: string;
+  fokontany_id: string | null;
+  id_topo: string;
+  id_domaine: string;
+  status_terrain: string;
+  designation_terrain: string | null;
+  localisation_adresse: string | null;
+  type_terrain: TypeTerrain | null;
+  nature_terrain: NatureTerrain | null;
+  statut_foncier: StatutFoncier | null;
+  usage_actuel: string | null;
+  // Champs enrichis (non stockés, calculés depuis le service Territoire)
+  region: string | null;
+  district: string | null;
+  commune: string | null;
+  fokontany: string | null;
+  fokontanys: TerritoryItem[];
+}
+
+export type CreateTerrainDto = Pick<
+  Terrain,
+  | 'id_terrain'
+  | 'region_id'
+  | 'district_id'
+  | 'commune_id'
+  | 'fokontany_id'
+  | 'id_topo'
+  | 'id_domaine'
+> &
+  Partial<
+    Pick<
+      Terrain,
+      | 'status_terrain'
+      | 'designation_terrain'
+      | 'localisation_adresse'
+      | 'type_terrain'
+      | 'nature_terrain'
+      | 'statut_foncier'
+      | 'usage_actuel'
+    >
+  >;
+
+export type UpdateTerrainDto = Omit<Partial<CreateTerrainDto>, 'id_terrain'>;
+
+export const TERRAIN_SORT_FIELDS = [
+  'id_terrain', 'region_id', 'district_id', 'commune_id', 'fokontany_id',
+  'id_topo', 'id_domaine', 'status_terrain', 'designation_terrain',
+  'localisation_adresse', 'type_terrain', 'nature_terrain',
+  'statut_foncier', 'usage_actuel',
+] as const;
+export const TERRAIN_SEARCH_FIELDS = [
+  'id_terrain', 'designation_terrain', 'localisation_adresse', 'type_terrain',
+  'nature_terrain', 'statut_foncier', 'usage_actuel', 'commune_id',
+] as const;
+export type TerrainSortField = (typeof TERRAIN_SORT_FIELDS)[number];
+
+export interface TerrainListParams {
+  search?: string;
+  sortBy?: TerrainSortField;
+  sortOrder?: 'ASC' | 'DESC';
+  limit?: number;
+  page?: number;
+}
+```
+
+---
+
+## 7. Client `fetch` typé
+
+```ts
+const BASE = 'http://localhost:3004/serviceterrain';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly details: ApiErrorDetail[],
+    public readonly httpStatus: number,
+    public readonly requestId: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+
+  /** Erreurs de formulaire indexées par champ. */
+  get fieldErrors(): Record<string, string> {
+    return Object.fromEntries(this.details.map((d) => [d.field, d.issue]));
+  }
+}
+
+async function envelope<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  });
+  const body = (await response.json()) as ApiSuccess<T> | ApiErrorBody;
+
+  if (!response.ok || body.status === 'error') {
+    const error = body as ApiErrorBody;
+    throw new ApiError(
+      error.error?.code ?? 'UNKNOWN_ERROR',
+      error.error?.message ?? response.statusText,
+      error.error?.details ?? [],
+      response.status,
+      error.meta?.request_id ?? '',
+    );
+  }
+
+  return (body as ApiSuccess<T>).data;
+}
+
+export function buildTerrainQuery(params: TerrainListParams = {}): URLSearchParams {
+  const query = new URLSearchParams();
+  if (params.search?.trim()) query.set('search', params.search.trim());
+  query.set('sortBy', params.sortBy ?? 'id_terrain');
+  query.set('sortOrder', params.sortOrder ?? 'ASC');
+  query.set('limit', String(Math.min(params.limit ?? 10, 100)));
+  query.set('page', String(params.page ?? 1));
+  return query;
+}
+
+export const terrainApi = {
+  list: (params: TerrainListParams = {}) =>
+    fetch(`${BASE}/terrains?${buildTerrainQuery(params)}`).then(
+      (r) => r.json() as Promise<ApiList<Terrain>>,
+    ),
+  get: (id: string) =>
+    envelope<Terrain>(`/terrains/${encodeURIComponent(id)}`),
+  create: (dto: CreateTerrainDto) =>
+    envelope<Terrain>('/terrains', { method: 'POST', body: JSON.stringify(dto) }),
+  update: (id: string, dto: UpdateTerrainDto) =>
+    envelope<Terrain>(`/terrains/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    }),
+  remove: (id: string) =>
+    envelope<{ message: string; id_terrain: string }>(
+      `/terrains/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+};
+```
+
+### Hooks React Query
+
+```tsx
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+export function useTerrains(params: TerrainListParams) {
+  return useQuery({
+    queryKey: ['terrains', params],
+    queryFn: () => terrainApi.list(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTerrain(id: string | undefined) {
+  return useQuery({
+    queryKey: ['terrain', id],
+    queryFn: () => terrainApi.get(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function useSaveTerrain() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id?: string; dto: CreateTerrainDto | UpdateTerrainDto }) =>
+      id === undefined
+        ? terrainApi.create(dto as CreateTerrainDto)
+        : terrainApi.update(id, dto),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['terrains'] });
+    },
+  });
+}
+
+export function useDeleteTerrain() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => terrainApi.remove(id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['terrains'] }),
+  });
+}
+```
+
+### Composant de pagination
+
+```tsx
+const { data } = useTerrains({ search, sortBy, sortOrder, page, limit: 10 });
+const pagination = data?.meta.pagination;
+const links = data?.links;
+
+<nav aria-label="Pagination">
+  <button disabled={!links?.previouspage} onClick={() => setPage(links!.previouspage!)}>Précédent</button>
+  <span>Page {pagination?.current_page} / {pagination?.total_pages} ({pagination?.total_items} terrains)</span>
+  <button disabled={!links?.nextpage} onClick={() => setPage(links!.nextpage!)}>Suivant</button>
+</nav>
+```
+
+### Formulaire : erreurs de champ et services externes
+
+```ts
+try {
+  await saveTerrain.mutateAsync({ dto: payload });
+} catch (error) {
+  if (error instanceof ApiError) {
+    setFieldErrors(error.fieldErrors);
+    if (error.httpStatus === 502) {
+      setBanner('Service de référence indisponible, réessayez plus tard.');
+    } else if (error.code === 'BAD_REQUEST') {
+      setBanner('Vérifiez la cohérence région / district / commune.');
+    } else if (error.code === 'CONFLICT' || error.code === 'CONFLICT_ERROR') {
+      setFieldErrors({ id_terrain: 'Cet identifiant existe déjà.' });
+    }
+    journaliser(error.requestId);
+  }
+}
+```
+
+### Menu déroulant des fokontany
+
+Le détail d’un terrain renvoie `fokontanys` : l’utiliser pour pré-remplir la liste sans appel supplémentaire au service Territoire.
+
+```tsx
+const { data: terrain } = useTerrain(id);
+const fokontanys = terrain?.fokontanys ?? [];
+
+<select value={form.fokontany_id} onChange={(e) => setFokontany(e.target.value)}>
+  {fokontanys.map((item) => (
+    <option key={item.formatted_id} value={item.formatted_id}>
+      {item.name ?? item.formatted_id}
+    </option>
+  ))}
+</select>
+```
+
+---
+
+## 8. Checklist d’intégration
+
+- [ ] Lire les objets dans `data`, pas à la racine ; tester `response.ok` / `status === 'success'`.
+- [ ] Construire les 5 paramètres avec `URLSearchParams` (`sortBy` + `sortOrder`, pas de `sort` composite).
+- [ ] Utiliser `meta.pagination` pour l’affichage et `links.nextpage` / `previouspage` pour la navigation.
+- [ ] Afficher `—` pour les six champs descriptifs `null`.
+- [ ] Respecter la casse des enums bloquants (`Urbain`, `Terrain nu`, `Titré`, …) ; `usage_actuel` reste libre.
+- [ ] Pré-remplir région/district depuis la commune, et alimenter le `<select>` de fokontany via `fokontanys`.
+- [ ] Ne pas envoyer `id_terrain` dans un `PATCH` (champ interdit) ni les champs enrichis (`region`, `district`, `commune`, `fokontany`, `fokontanys`) dans un corps.
+- [ ] Mapper `error.details` sur les champs du formulaire ; traiter `502` et `BAD_REQUEST` séparément.
+- [ ] Encoder l’`id_terrain` avec `encodeURIComponent()` dans les URL.
+- [ ] Tracer `meta.request_id` (et le header `X-Request-Id`) dans les logs frontend.
+- [ ] Prévoir un état « liste vide » distinct d’un état d’erreur (200 + `data: []`).

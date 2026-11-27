@@ -55,7 +55,7 @@ const TerrainDetailPage = () => {
 
   useEffect(() => {
     const loadTerrain = async () => {
-      if (!id_terrain || !/^\d+$/.test(id_terrain)) {
+      if (!id_terrain) {
         setError("Identifiant de terrain invalide.");
         setLoading(false);
         return;
@@ -64,7 +64,7 @@ const TerrainDetailPage = () => {
       setLoading(true);
       setError("");
       try {
-        const record = await terrainService.getTerrainById(Number(id_terrain));
+        const record = await terrainService.getTerrainById(id_terrain);
         if (!record) {
           setTerrain(null);
           setError("Terrain introuvable.");

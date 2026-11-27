@@ -27,7 +27,7 @@ type DocFile = {
 
 type SelectOption = { id: string; name: string };
 
-const DEFAULT_ID_DOMAINE = 1;
+const DEFAULT_ID_DOMAINE = "1";
 
 const TERRAIN_DOCUMENTS: Array<{ type: string; obligation: string }> = [
   { type: "Plan de situation du terrain", obligation: "Obligatoire" },
@@ -42,11 +42,26 @@ const TERRAIN_DOCUMENTS: Array<{ type: string; obligation: string }> = [
 
 const getErrorMessage = (error: unknown) => {
   if (typeof error === "object" && error !== null) {
-    const err = error as { response?: { data?: { message?: string | string[]; error?: string } }; message?: string };
+    const err = error as {
+      response?: {
+        data?: {
+          message?: string | string[];
+          error?: string | { code?: string; message?: string; details?: Array<{ field?: string; issue?: string }> };
+        };
+      };
+      message?: string;
+    };
     const apiMessage = err.response?.data?.message;
     if (Array.isArray(apiMessage)) return apiMessage.join(", ");
     if (typeof apiMessage === "string" && apiMessage.trim()) return apiMessage;
     if (typeof err.response?.data?.error === "string" && err.response.data.error.trim()) return err.response.data.error;
+    if (typeof err.response?.data?.error === "object") {
+      const apiError = err.response.data.error;
+      if (apiError.details?.length) {
+        return apiError.details.map((detail) => `${detail.field ? `${detail.field}: ` : ""}${detail.issue ?? ""}`).join(", ");
+      }
+      if (apiError.message?.trim()) return apiError.message;
+    }
     if (typeof err.message === "string" && err.message.trim()) return err.message;
   }
   return "Une erreur est survenue lors de l'enregistrement du terrain.";
@@ -321,9 +336,9 @@ const TerrainAddManualPage = () => {
       return;
     }
 
-    const idTopoNumber = Number(idTopo);
-    if (!Number.isInteger(idTopoNumber)) {
-      const message = "id_topo doit être un nombre entier.";
+    const idTopoValue = idTopo.trim();
+    if (!idTopoValue) {
+      const message = "Veuillez renseigner id_topo.";
       setSubmitError(message);
       toast.error(message);
       return;
@@ -334,18 +349,31 @@ const TerrainAddManualPage = () => {
       district_id: districtId,
       commune_id: communeId,
       fokontany_id: fokontanyId,
-      id_topo: idTopoNumber,
+      id_topo: idTopoValue,
       id_domaine: DEFAULT_ID_DOMAINE,
       status_terrain: statusTerrain.trim(),
+      designation_terrain: designation.trim(),
+      localisation_adresse: localisation.trim(),
+      type_terrain: typeTerrain,
+      nature_terrain: nature,
+      statut_foncier:
+        statutFoncier === "Cadastré"
+          ? "cadastré"
+          : statutFoncier === "Certifié"
+            ? "certifié"
+            : statutFoncier === "Non titré"
+              ? "non titré"
+              : "Titré",
+      usage_actuel: usageActuel.trim(),
     };
 
     setIsSubmitting(true);
     try {
+      let idTerrain = await terrainService.getNextTerrainId();
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
-          const id_terrain = await terrainService.getNextTerrainId();
-          const created = await terrainService.createTerrain({ ...payload, id_terrain });
-          const reference = String(getTerrainReference(created, id_terrain));
+          const created = await terrainService.createTerrain({ ...payload, id_terrain: idTerrain });
+          const reference = String(getTerrainReference(created, idTerrain));
           const surfaceValue = topoSurface ?? (polygonArea > 0 ? polygonArea : Number(surface));
 
           await notifyTerrainRegistration({
@@ -364,6 +392,10 @@ const TerrainAddManualPage = () => {
         } catch (error) {
           const status = (error as { response?: { status?: number } })?.response?.status;
           if (status !== 409 || attempt === 2) throw error;
+          const numericId = Number(idTerrain);
+          idTerrain = Number.isFinite(numericId)
+            ? String(numericId + 1)
+            : `${idTerrain}-1`;
         }
       }
     } catch (error) {

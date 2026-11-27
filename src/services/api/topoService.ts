@@ -135,7 +135,7 @@ export const topoService = {
     }
   },
 
-  async getTopoById(idTopo: number): Promise<TopoData> {
+  async getTopoById(idTopo: string | number): Promise<TopoData> {
     try {
       const response = await axiosConfig.get(`/servicetopographie/topos/${idTopo}`);
       const raw = (response.data ?? {}) as RawTopo;

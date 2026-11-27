@@ -6,9 +6,15 @@ export interface CreateTerrainPayload {
   district_id: string;
   commune_id: string;
   fokontany_id: string;
-  id_topo: number;
-  id_domaine: number;
+  id_topo: string;
+  id_domaine: string;
   status_terrain: string;
+  designation_terrain?: string;
+  localisation_adresse?: string;
+  type_terrain?: "Urbain" | "Rural";
+  nature_terrain?: "Terrain nu" | "Bâti";
+  statut_foncier?: "Titré" | "cadastré" | "certifié" | "non titré";
+  usage_actuel?: string;
 }
 
 export type NewTerrainPayload = Omit<CreateTerrainPayload, "id_terrain">;
@@ -16,13 +22,13 @@ export type NewTerrainPayload = Omit<CreateTerrainPayload, "id_terrain">;
 export type UpdateTerrainPayload = Partial<NewTerrainPayload>;
 
 export interface TerrainRecord {
-  id_terrain: number;
+  id_terrain: string;
   region_id: string;
   district_id: string;
   commune_id: string;
   fokontany_id: string;
-  id_topo: number;
-  id_domaine: number;
+  id_topo: string;
+  id_domaine: string;
   status_terrain: string;
   region: string;
   district: string;
@@ -33,7 +39,7 @@ export interface TerrainRecord {
 const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
   const fokontany = terrain.fokontany_id;
   return {
-    id_terrain: Number(terrain.id_terrain ?? 0),
+    id_terrain: String(terrain.id_terrain ?? ""),
     region_id: String(terrain.region_id ?? ""),
     district_id: String(terrain.district_id ?? ""),
     commune_id: String(terrain.commune_id ?? ""),
@@ -45,8 +51,8 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
               ""
           )
         : String(fokontany ?? ""),
-    id_topo: Number(terrain.id_topo ?? 0),
-    id_domaine: Number(terrain.id_domaine ?? 0),
+    id_topo: String(terrain.id_topo ?? ""),
+    id_domaine: String(terrain.id_domaine ?? ""),
     status_terrain: String(terrain.status_terrain ?? ""),
     region: String(terrain.region ?? ""),
     district: String(terrain.district ?? ""),
@@ -58,7 +64,9 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
 export const terrainService = {
   async getTerrains(): Promise<TerrainRecord[]> {
     try {
-      const response = await axiosConfig.get("/serviceterrain/terrains");
+      const response = await axiosConfig.get("/serviceterrain/terrains", {
+        params: { sortBy: "id_terrain", sortOrder: "DESC", limit: 100, page: 1 },
+      });
       const data = response.data?.data ?? response.data;
       const terrains = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
       return terrains.map(normalizeTerrain);
@@ -68,7 +76,7 @@ export const terrainService = {
     }
   },
 
-  async getTerrainById(id_terrain: number): Promise<TerrainRecord | null> {
+  async getTerrainById(id_terrain: string): Promise<TerrainRecord | null> {
     try {
       const response = await axiosConfig.get(`/serviceterrain/terrains/${id_terrain}`);
       const data = response.data?.data ?? response.data;
@@ -89,7 +97,8 @@ export const terrainService = {
   async getNextTerrainId(): Promise<string> {
     const terrains = await this.getTerrains();
     const maxId = terrains.reduce((max, terrain) => {
-      const id_terrain = Number(terrain.id_terrain);
+      const match = /^(\d+)/.exec(terrain.id_terrain);
+      const id_terrain = match ? Number(match[1]) : 0;
       return Number.isFinite(id_terrain) && id_terrain > max ? id_terrain : max;
     }, 0);
     return String(maxId + 1);
@@ -105,7 +114,7 @@ export const terrainService = {
     }
   },
 
-  async updateTerrain(id_terrain: number, payload: UpdateTerrainPayload) {
+  async updateTerrain(id_terrain: string, payload: UpdateTerrainPayload) {
     try {
       const response = await axiosConfig.patch(`/serviceterrain/terrains/${id_terrain}`, payload);
       return response.data;
@@ -115,7 +124,7 @@ export const terrainService = {
     }
   },
 
-  async deleteTerrain(id_terrain: number) {
+  async deleteTerrain(id_terrain: string) {
     try {
       await axiosConfig.delete(`/serviceterrain/terrains/${id_terrain}`);
     } catch (error) {
