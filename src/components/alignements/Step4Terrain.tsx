@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, FileText, Loader2 } from "lucide-react";
-import axiosConfig from "../../services/api/axios.config";
-import { alignmentService } from "../../services/api/alignmentService";
+import { terrainService, type TerrainRecord } from "../../services/api/terrainService";
+import { topoService, type TopoData } from "../../services/api/topoService";
 import { useTranslation } from "react-i18next";
 
 // ——— Éléments de présentation ———
@@ -41,7 +41,7 @@ const InfoItem = ({ label, value = null, mono = false }) => {
 };
 
 const StatusBadge = ({ status }) => {
-  const isActive = status === "ACTIF";
+  const isActive = status.trim().toUpperCase() === "ACTIF";
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
@@ -56,12 +56,11 @@ const StatusBadge = ({ status }) => {
   );
 };
 
-// Libellé d'un terrain, uniquement à partir des champs du Service Terrain
-// Identifiant tolérant : le Service Terrain peut nommer le champ différemment
-const getTerrainId = (terrain) =>
-  String(terrain?.id ?? terrain?.id_terrain ?? terrain?.terrain_id ?? "");
+// Libellé d'un terrain, uniquement à partir des champs du Service Terrain.
+const getTerrainId = (terrain: TerrainRecord | null | undefined) =>
+  String(terrain?.id_terrain ?? "");
 
-const getTerrainLabel = (terrain) =>
+const getTerrainLabel = (terrain: TerrainRecord) =>
   [`Terrain ${getTerrainId(terrain)}`, terrain.fokontany, terrain.commune, terrain.district]
     .filter(Boolean)
     .join(" · ");
@@ -83,32 +82,46 @@ const Step4Terrain = ({
 }) => {
   const [verificationMessage, setVerificationMessage] = useState("");
   const [terrainVisible, setTerrainVisible] = useState(false);
-  const num_titre = formData.num_titre;
   const { t } = useTranslation();
 
-  // ——— Affichage du Service Terrain (lecture seule) ———
-  // Ces identifiants sont distincts de ceux de /servicealignement/terrain :
-  // ils ne sont donc jamais copiés dans formData.id_terrain.
-  const [terrains, setTerrains] = useState([]);
+  // ——— Terrains actifs du Service Terrain ———
+  const [terrains, setTerrains] = useState<TerrainRecord[]>([]);
   const [terrainsLoading, setTerrainsLoading] = useState(true);
   const [terrainsError, setTerrainsError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [topo, setTopo] = useState<TopoData | null>(null);
+  const [topoLoading, setTopoLoading] = useState(false);
+  const [topoError, setTopoError] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
-    axiosConfig
-      .get("/serviceterrain/terrains", { signal: controller.signal })
-      .then(({ data }) => setTerrains(Array.isArray(data) ? data : []))
+    let cancelled = false;
+    terrainService
+      .getTerrains()
+      .then((data) => {
+        if (!cancelled) {
+          setTerrains(
+            data.filter(
+              (terrain) => terrain.status_terrain.trim().toUpperCase() === "ACTIF"
+            )
+          );
+        }
+      })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (cancelled) return;
         console.error("Erreur lors du chargement des terrains :", error);
-        setTerrainsError("Impossible de charger la liste des terrains.");
+        setTerrainsError(
+          error instanceof Error
+            ? error.message
+            : "Impossible de charger la liste des terrains actifs."
+        );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setTerrainsLoading(false);
+        if (!cancelled) setTerrainsLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -124,15 +137,18 @@ const Step4Terrain = ({
     }
     // En attendant la fiche détaillée (ou si elle échoue), on s'appuie sur
     // l'entrée de la liste, qui porte déjà région, commune, district et fokontany.
-    const fromList = terrains.find((t) => getTerrainId(t) === String(selectedTerrainId)) || null;
+    const fromList =
+      terrains.find((t) => getTerrainId(t) === String(selectedTerrainId)) || null;
     setSelectedTerrain(fromList);
-    const controller = new AbortController();
+    let cancelled = false;
     setDetailLoading(true);
-    axiosConfig
-      .get(`/serviceterrain/terrains/${selectedTerrainId}`, { signal: controller.signal })
-      .then(({ data }) => setSelectedTerrain({ ...fromList, ...data }))
+    terrainService
+      .getTerrainById(String(selectedTerrainId))
+      .then((terrain) => {
+        if (!cancelled && terrain) setSelectedTerrain(terrain);
+      })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (cancelled) return;
         console.error("Erreur lors du chargement de la fiche terrain :", error);
         setDetailError(
           fromList
@@ -141,100 +157,186 @@ const Step4Terrain = ({
         );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setDetailLoading(false);
+        if (!cancelled) setDetailLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTerrainId]);
 
-  // Quand on change de statut : reset la vérification pour "titre",
-  // et autoriser la suite pour cadastre / certificat-foncier
   useEffect(() => {
-    if (statutTerrain === "titre") {
+    if (!selectedTerrainId || !selectedTerrain?.id_topo) {
+      setTopo(null);
+      setTopoError(
+        selectedTerrainId ? "Aucun identifiant topographique n'est associé à ce terrain." : ""
+      );
+      setTopoLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setTopo(null);
+    setTopoError("");
+    setTopoLoading(true);
+    topoService
+      .getTopoById(selectedTerrain.id_topo)
+      .then((data) => {
+        if (!cancelled) setTopo(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Erreur lors du chargement du topo du terrain :", error);
+        setTopoError(
+          error instanceof Error
+            ? error.message
+            : "Impossible de charger le topo associé au terrain."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setTopoLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTerrainId, selectedTerrain?.id_topo]);
+
+  // Le terrain actif doit être sélectionné avant toute validation juridique.
+  useEffect(() => {
+    if (!selectedTerrainId || !selectedTerrain) {
       setTerrainVisible(false);
       setTerrainVerified(false);
-      setVerificationMessage("");
+      setVerificationMessage("Sélectionnez d'abord un terrain actif.");
+    } else if (statutTerrain === "titre") {
+      setTerrainVisible(false);
+      setTerrainVerified(false);
+      setVerificationMessage(
+        topoLoading
+          ? "Chargement du titre associé au terrain..."
+          : topoError
+            ? topoError
+            : topo?.num_titre
+              ? "Titre topo trouvé. Validez-le pour continuer."
+              : "Aucun numéro de titre n'est disponible pour ce terrain."
+      );
     } else {
-      // Pour cadastre et certificat-foncier, pas de vérification API
       setTerrainVisible(true);
       setTerrainVerified(true);
       setVerificationMessage("");
     }
-  }, [statutTerrain, setTerrainVerified]);
+  }, [
+    statutTerrain,
+    selectedTerrainId,
+    selectedTerrain,
+    topo,
+    topoLoading,
+    topoError,
+    setTerrainVerified,
+  ]);
 
-  // Vérification manuelle (seulement pour statut "titre")
+  // Valide le titre retourné pour l'id_topo du terrain actif sélectionné.
   const handleVerifyTerrain = useCallback(async () => {
     try {
       if (statutTerrain !== "titre") {
-        setFormData((prev) => ({
-          ...prev,
-          id_terrain: "",
-          num_titre: "",
-          indice: "",
-          nom_proprietaire: "",
-          adresse: "",
-          superficie: "",
-          num_parcelle: "",
-          section_dite: "",
-          canton: "",
-          num_karatany: "",
-          fokotany: "",
-          longitude: "",
-          latitude: "",
-        }));
-        setTerrainVisible(false);
-        setTerrainVerified(false);
-        setVerificationMessage("La vérification ne s’applique qu’au statut 'titre'");
+        setVerificationMessage("La vérification du titre ne s'applique qu'au statut « titre ».");
         return;
       }
 
-      if (!num_titre || !String(num_titre).trim()) {
-        setVerificationMessage("Veuillez saisir un numéro de titre");
+      if (!selectedTerrainId || !selectedTerrain) {
+        setVerificationMessage("Sélectionnez d'abord un terrain actif.");
         setTerrainVisible(false);
         setTerrainVerified(false);
         return;
       }
 
-      const terrain = await alignmentService.getTerrainByTitre(num_titre);
-      console.log("Terrain récupéré :", terrain);
-
-      if (!terrain) {
-        setVerificationMessage("Terrain introuvable — impossible de continuer");
+      if (selectedTerrain.status_terrain.trim().toUpperCase() !== "ACTIF") {
+        setVerificationMessage("Seuls les terrains actifs peuvent être sélectionnés.");
         setTerrainVisible(false);
         setTerrainVerified(false);
         return;
       }
 
-      // Remplir automatiquement si trouvé
+      if (topoLoading || !topo) {
+        setVerificationMessage(
+          topoError || "Le topo associé à ce terrain n'est pas encore disponible."
+        );
+        setTerrainVisible(false);
+        setTerrainVerified(false);
+        return;
+      }
+
+      if (!topo.num_titre.trim() || topo.id_topo !== selectedTerrain.id_topo) {
+        setVerificationMessage("Aucun numéro de titre correspondant au terrain sélectionné.");
+        setTerrainVisible(false);
+        setTerrainVerified(false);
+        return;
+      }
+
       setFormData((prev) => ({
         ...prev,
-        id_terrain: terrain.id_terrain || "",
-        num_titre: terrain.num_titre || "",
-        indice: terrain.indice || "",
-        nom_proprietaire: terrain.nom_proprietaire || "",
-        adresse: terrain.adresse || "",
-        superficie: terrain.superficie || "",
-        num_parcelle: terrain.num_parcelle || "",
-        section_dite: terrain.section_dite || "",
-        canton: terrain.canton || "",
-        num_karatany: terrain.num_karatany || "",
-        fokotany: terrain.fokotany || "",
-        longitude: terrain.longitude || "",
-        latitude: terrain.latitude || "",
-        statut_terrain: terrain.statut_terrain || "titre",
+        id_terrain: getTerrainId(selectedTerrain),
+        num_titre: topo.num_titre,
+        indice: topo.indice || "",
+        nom_proprietaire: prev.nom_proprietaire || "",
+        adresse: selectedTerrain.localisation_adresse || prev.adresse || "",
+        superficie: String(topo.superficie || ""),
+        num_parcelle: topo.num_parcelle || "",
+        section_dite: topo.section_dite || "",
+        canton: topo.caton || "",
+        fokotany: selectedTerrain.fokontany || "",
+        longitude: topo.longitude == null ? "" : String(topo.longitude),
+        latitude: topo.latitude == null ? "" : String(topo.latitude),
+        statut_terrain: "titre",
       }));
 
-      setStatutTerrain("titre");
-      setVerificationMessage("Terrain trouvé et disponible");
+      setVerificationMessage(`Terrain actif et titre ${topo.num_titre} validés.`);
       setTerrainVisible(true);
       setTerrainVerified(true);
     } catch (error) {
-      console.error("Erreur lors du chargement du terrain :", error);
-      setVerificationMessage("Erreur lors de la vérification — terrain non disponible");
+      console.error("Erreur lors de la vérification du titre topo :", error);
+      setVerificationMessage("Erreur lors de la vérification du titre topo.");
       setTerrainVisible(false);
       setTerrainVerified(false);
     }
-  }, [num_titre, statutTerrain, setFormData, setStatutTerrain, setTerrainVerified]);
+  }, [
+    statutTerrain,
+    selectedTerrainId,
+    selectedTerrain,
+    topo,
+    topoLoading,
+    topoError,
+    setFormData,
+    setTerrainVerified,
+  ]);
+
+  const handleTerrainChange = (terrainId: string) => {
+    setSelectedTerrainId(terrainId);
+    setSelectedTerrain(null);
+    setFormData((prev) => ({
+      ...prev,
+      id_terrain: terrainId,
+      num_titre: "",
+      indice: "",
+      nom_proprietaire: "",
+      adresse: "",
+      superficie: "",
+      num_parcelle: "",
+      section_dite: "",
+      canton: "",
+      num_karatany: "",
+      fokotany: "",
+      longitude: "",
+      latitude: "",
+    }));
+    setTopo(null);
+    setTopoError("");
+    setTerrainVisible(false);
+    setTerrainVerified(false);
+    setVerificationMessage(
+      terrainId ? "Chargement des informations du terrain..." : ""
+    );
+  };
 
   const renderInputField = (field) => (
     <div
@@ -279,7 +381,7 @@ const Step4Terrain = ({
           <select
             id="terrain-concerne"
             value={selectedTerrainId}
-            onChange={(e) => setSelectedTerrainId(e.target.value)}
+            onChange={(e) => handleTerrainChange(e.target.value)}
             disabled={terrainsLoading || terrains.length === 0}
             className={`${CONTROL} appearance-none pr-10 truncate disabled:cursor-not-allowed disabled:opacity-70`}
           >
@@ -289,8 +391,8 @@ const Step4Terrain = ({
                 : terrainsError
                 ? "Liste indisponible"
                 : terrains.length === 0
-                ? "Aucun terrain enregistré"
-                : "Sélectionnez un terrain"}
+                ? "Aucun terrain actif disponible"
+                : "Sélectionnez un terrain actif"}
             </option>
             {terrains.map((terrain, index) => (
               <option key={`${getTerrainId(terrain)}-${index}`} value={getTerrainId(terrain)}>
@@ -357,15 +459,27 @@ const Step4Terrain = ({
                   <InfoItem label="Commune" value={selectedTerrain.commune} />
                   <InfoItem label="Fokontany" value={selectedTerrain.fokontany} />
                 </dl>
-                {/* Champs de la maquette absents du Service Terrain (hors statut) */}
                 <dl>
-                  <InfoItem label="Localisation / adresse" />
+                  <InfoItem
+                    label="Localisation / adresse"
+                    value={selectedTerrain.localisation_adresse}
+                  />
                 </dl>
                 <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-5">
-                  <InfoItem label="Surface" />
-                  <InfoItem label="Type / nature" />
+                  <InfoItem label="Surface" value={topo?.superficie} />
+                  <InfoItem
+                    label="Type / nature"
+                    value={
+                      [selectedTerrain.type_terrain, selectedTerrain.nature_terrain]
+                        .filter(Boolean)
+                        .join(" / ") || null
+                    }
+                  />
                   <InfoItem label="Statut" value={selectedTerrain.status_terrain} />
-                  <InfoItem label="Géométrie" />
+                  <InfoItem
+                    label="Géométrie topographique"
+                    value={topo?.geometry ? "Disponible" : null}
+                  />
                 </dl>
               </div>
             </>
@@ -411,11 +525,33 @@ const Step4Terrain = ({
           {/* Champ num_titre + bouton vérifier (uniquement pour titre) */}
           {statutTerrain === "titre" && (
             <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-              <div className="flex-1 min-w-0">{renderInputField("num_titre")}</div>
+              <div className="flex-1 min-w-0">
+                <label
+                  htmlFor="terrain-num_titre"
+                  className="block text-xs font-medium text-slate-900 dark:text-gray-200 mb-2 first-letter:uppercase"
+                >
+                  {t("alignment.num_titre")}
+                </label>
+                <input
+                  id="terrain-num_titre"
+                  type="text"
+                  value={topo?.num_titre ?? ""}
+                  readOnly
+                  placeholder={
+                    topoLoading
+                      ? "Chargement du topo..."
+                      : selectedTerrainId
+                        ? "Aucun numéro de titre disponible"
+                        : "Sélectionnez un terrain actif"
+                  }
+                  className={`${CONTROL} read-only:bg-gray-50 dark:read-only:bg-gray-700`}
+                />
+              </div>
               <button
                 type="button"
                 onClick={handleVerifyTerrain}
-                className="w-full sm:w-auto min-h-11 bg-[#269745] hover:bg-[#1e7a38] text-white px-5 rounded-lg text-sm font-semibold transition-colors"
+                disabled={!selectedTerrain || topoLoading || !topo?.num_titre}
+                className="w-full sm:w-auto min-h-11 bg-[#269745] hover:bg-[#1e7a38] text-white px-5 rounded-lg text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {t("alignment.verifier_terrain")}
               </button>

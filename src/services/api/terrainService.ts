@@ -78,12 +78,50 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
 export const terrainService = {
   async getTerrains(): Promise<TerrainRecord[]> {
     try {
-      const response = await axiosConfig.get("/serviceterrain/terrains", {
-        params: { sortBy: "id_terrain", sortOrder: "DESC", limit: 100, page: 1 },
-      });
-      const data = response.data?.data ?? response.data;
-      const terrains = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-      return terrains.map(normalizeTerrain);
+      const limit = 100;
+      const terrains: TerrainRecord[] = [];
+      let page = 1;
+      let hasMorePages = true;
+
+      while (hasMorePages) {
+        const response = await axiosConfig.get("/serviceterrain/terrains", {
+          params: {
+            sortBy: "id_terrain",
+            sortOrder: "DESC",
+            limit,
+            page,
+          },
+        });
+        const body = response.data;
+        const result = body?.data ?? body;
+        const rows = result?.data ?? result;
+        const pageTerrains = Array.isArray(rows)
+          ? (rows as Record<string, unknown>[])
+          : [];
+        terrains.push(...pageTerrains.map(normalizeTerrain));
+
+        const pagination =
+          result?.meta?.pagination ??
+          result?.pagination ??
+          body?.meta?.pagination ??
+          body?.pagination;
+        const reportedPages =
+          pagination?.total_pages ??
+          pagination?.totalPages ??
+          result?.totalPages ??
+          body?.totalPages ??
+          result?.links?.totalpage ??
+          body?.links?.totalpage;
+        const totalPages =
+          reportedPages == null ? null : Number(reportedPages);
+        hasMorePages =
+          totalPages !== null && Number.isFinite(totalPages)
+            ? page < totalPages
+            : pageTerrains.length === limit;
+        page += 1;
+      }
+
+      return terrains;
     } catch (error) {
       console.error("[terrainService] Erreur lors de la récupération des terrains:", error);
       throw new Error("Impossible de charger les terrains.");
