@@ -21,7 +21,6 @@ import {
   ChevronLeft,
   X,
 } from "lucide-react";
-import { authService } from "../services/api/authService";
 import { jsPDF } from "jspdf";
 
 /* ====================== CONFIG ====================== */
@@ -204,16 +203,11 @@ const AlignmentListPage = () => {
     if (isMobile) setIsSidebarOpen((prev) => !prev);
   };
 
-  const userData = authService.getUserInfo();
-  const id_citizen = userData?.id_citizen;
-  const mandataireId = id_citizen;
-
   const fetchAlignments = async () => {
     try {
       setLoading(true);
       setError("");
-      const data = await alignmentService.getAllAlignment(mandataireId);
-      setAlignments(Array.isArray(data) ? data : []);
+      setAlignments(await alignmentService.getAllAlignment());
     } catch (err) {
       setError(err.message || "Erreur de récupération des alignements");
       console.error("Erreur:", err);

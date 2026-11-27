@@ -27,12 +27,13 @@ import {
   getConstructionReference,
 } from '../utils/constructionNotifications';
 import { notifyServiceTechniqueOnSubmission } from "../services/api/communeNotificationService";
+import { citoyenService } from "../services/api/citoyenService";
 
 const PermisConstruction = () => {
   const navigate = useNavigate(); // Initialisation de la navigation
   const [currentStep, setCurrentStep] = useState(1);
   const [currentSection, setCurrentSection] = useState(1);
-  const [formData, setFormData] = useState({});
+  const [formData, setFormData] = useState<Record<string, any>>({});
   const [completedSections, setCompletedSections] = useState({});
   const [errors, setErrors] = useState({});
   const [pieces, setPieces] = useState([]);
@@ -103,6 +104,280 @@ const PermisConstruction = () => {
     }
   }, [formData, completedSections, currentStep, currentSection, uploadedFiles, pieces]);
 
+  // Préremplir les renseignements du propriétaire depuis le compte connecté
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadOwnerInformation = async () => {
+      try {
+        const profile = await authService.getUserProfile();
+        const cachedProfile = authService.getUserInfo();
+
+        if (profile) {
+          authService.setUserProfile(
+            profile?.data?.user ||
+            profile?.user ||
+            profile?.data ||
+            profile
+          );
+        }
+
+        const profileSources = [
+          profile,
+          profile?.user,
+          profile?.data,
+          profile?.data?.user,
+          profile?.citizen,
+          cachedProfile,
+        ].filter(Boolean);
+
+        const resolvedProfile = Object.assign(
+          {},
+          ...profileSources,
+        );
+
+        let citizen =
+          profile?.citizen ||
+          profile?.data?.citizen ||
+          profile?.user?.citizen ||
+          resolvedProfile?.citizen ||
+          resolvedProfile?.citizenData ||
+          {};
+
+        const citizenId =
+          resolvedProfile?.id_citizen ||
+          resolvedProfile?.citizen_id ||
+          resolvedProfile?.citizen?.id_citizen ||
+          profile?.id_citizen ||
+          profile?.citizen_id ||
+          profile?.citizen?.id_citizen ||
+          cachedProfile?.id_citizen ||
+          cachedProfile?.citizen_id;
+
+        if (citizenId) {
+          try {
+            const citizenResponse = await citoyenService.getCitizenData(citizenId);
+            const directCitizen =
+              citizenResponse?.citizen ||
+              citizenResponse?.data?.citizen ||
+              citizenResponse?.data?.data?.citizen ||
+              citizenResponse?.data ||
+              citizenResponse ||
+              {};
+
+            citizen = { ...citizen, ...directCitizen };
+          } catch (error) {
+            console.warn('Impossible de charger les données citoyennes complémentaires:', error);
+          }
+        }
+
+        const tokenUser = (authService.decodedToken() || {}) as Record<string, any>;
+
+        const normalizedText = (value: unknown) =>
+          String(value ?? '').trim();
+
+        const findProfileValue = (
+          sources: unknown[],
+          aliases: string[],
+        ): string => {
+          const visited = new Set<unknown>();
+          const phoneKeyPattern = /(phone|telephone|mobile|tel|contact)/i;
+
+          const search = (value: unknown): string => {
+            if (!value || typeof value !== 'object' || visited.has(value)) {
+              return '';
+            }
+
+            visited.add(value);
+
+            if (Array.isArray(value)) {
+              for (const item of value) {
+                const found = search(item);
+                if (found) return found;
+              }
+              return '';
+            }
+
+            const record = value as Record<string, unknown>;
+
+            for (const alias of aliases) {
+              if (Object.prototype.hasOwnProperty.call(record, alias)) {
+                const found = normalizedText(record[alias]);
+                if (found) return found;
+              }
+
+              const matchingKey = Object.keys(record).find(
+                (key) => key.toLowerCase() === alias.toLowerCase()
+              );
+              if (matchingKey) {
+                const found = normalizedText(record[matchingKey]);
+                if (found) return found;
+              }
+            }
+
+            const phoneKey = Object.keys(record).find((key) =>
+              phoneKeyPattern.test(key)
+            );
+            if (phoneKey) {
+              const found = normalizedText(record[phoneKey]);
+              if (found) return found;
+            }
+
+            for (const nestedValue of Object.values(record)) {
+              const found = search(nestedValue);
+              if (found) return found;
+            }
+
+            return '';
+          };
+
+          for (const source of sources) {
+            const found = search(source);
+            if (found) return found;
+          }
+
+          return '';
+        };
+
+        const accountPhoneNumber = findProfileValue(
+          [cachedProfile, tokenUser, profile],
+          [
+            'user_phone',
+            'phone_number',
+            'phone',
+            'telephone',
+            'telephone_contact',
+            'telephoneContact',
+            'contact',
+            'contact_proprietaire',
+            'tel',
+            'mobile',
+            'mobile_phone',
+          ],
+        );
+
+        const citizenPhoneNumber = findProfileValue(
+          [citizen],
+          [
+            'citizen_phone',
+            'citizen_telephone',
+            'citizen_tel',
+            'citizen_phone_number',
+            'citizen_mobile',
+            'user_phone',
+            'phone_number',
+            'phone',
+            'telephone',
+            'tel',
+            'mobile',
+          ],
+        );
+
+        const phoneNumber = accountPhoneNumber || citizenPhoneNumber;
+
+        console.info('[PermisConstruction] Préremplissage téléphone:', {
+          phoneNumber,
+          profile,
+          cachedProfile,
+          citizen,
+        });
+
+        const civilite =
+          citizen?.civilite ||
+          citizen?.citizen_civilite ||
+          citizen?.sexe ||
+          resolvedProfile?.civilite ||
+          resolvedProfile?.sexe ||
+          resolvedProfile?.gender ||
+          '';
+
+        const nomComplet =
+          citizen?.nomComplet ||
+          citizen?.nom_complet ||
+          [citizen?.citizen_name, citizen?.citizen_lastname]
+            .filter(Boolean)
+            .join(' ') ||
+          [resolvedProfile?.prenom, resolvedProfile?.nom]
+            .filter(Boolean)
+            .join(' ') ||
+          resolvedProfile?.nomComplet ||
+          resolvedProfile?.nom_complet ||
+          resolvedProfile?.name ||
+          resolvedProfile?.user_pseudo ||
+          '';
+
+        const ownerData = {
+          civiliteProprietaire:
+            civilite === 'Madame' || civilite === 'Monsieur'
+              ? civilite
+              : '',
+          nomProprietaire: nomComplet,
+          telProprietaire: String(phoneNumber),
+          emailProprietaire:
+            citizen?.citizen_email ||
+            citizen?.email ||
+            resolvedProfile?.user_email ||
+            resolvedProfile?.email ||
+            resolvedProfile?.mail ||
+            '',
+          cinProprietaire:
+            citizen?.citizen_national_card_number ||
+            citizen?.cin ||
+            citizen?.CIN ||
+            resolvedProfile?.citizen_national_card_number ||
+            resolvedProfile?.cin ||
+            resolvedProfile?.CIN ||
+            '',
+          adresseProprietaire:
+            citizen?.citizen_adress ||
+            citizen?.adresse ||
+            citizen?.address ||
+            resolvedProfile?.citizen_adress ||
+            resolvedProfile?.adresse ||
+            resolvedProfile?.address ||
+            '',
+        };
+
+        if (isMounted) {
+          setFormData((prev) => {
+            const merged = { ...prev };
+
+            Object.entries(ownerData).forEach(([fieldName, value]) => {
+              if (fieldName === 'telProprietaire' && phoneNumber) {
+                merged[fieldName] = String(phoneNumber);
+              } else if (!String(merged[fieldName] ?? '').trim() && value) {
+                merged[fieldName] = value;
+              }
+            });
+
+            return merged;
+          });
+        }
+      } catch (error) {
+        console.error('Erreur lors du chargement des renseignements du propriétaire:', error);
+      }
+    };
+
+    loadOwnerInformation();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const isFieldVisible = (field) => {
+    if (!field.showWhen) return true;
+
+    const { field: sourceName, value: sourceValue, values } = field.showWhen;
+    const currentValue = formData[sourceName];
+
+    if (values) {
+      return values.includes(currentValue);
+    }
+
+    return currentValue === sourceValue;
+  };
+
   const handleChange = (name) => (e) => {
     const value = e.target ? e.target.value : e;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -110,6 +385,34 @@ const PermisConstruction = () => {
   };
 
   const handleStepChange = (stepId) => {
+    if (stepId === currentStep) {
+      return;
+    }
+
+    if (stepId < currentStep) {
+      setCurrentStep(stepId);
+      setCurrentSection(1);
+      return;
+    }
+
+    for (let step = 1; step < stepId; step += 1) {
+      const stepSections = sidebarItems[step] || [];
+      const stepIncomplete = stepSections.some(
+        (section) => !completedSections[`${step}-${section.id}`]
+      );
+
+      if (stepIncomplete) {
+        toast.warning(`Complétez toutes les sections obligatoires de l’étape ${step}.`);
+        setCurrentStep(step);
+        setCurrentSection(
+          stepSections.find(
+            (section) => !completedSections[`${step}-${section.id}`]
+          )?.id || 1
+        );
+        return;
+      }
+    }
+
     setCurrentStep(stepId);
     setCurrentSection(1);
   };
@@ -204,7 +507,7 @@ const PermisConstruction = () => {
 
     if (section.fields) {
       section.fields.forEach(field => {
-        if (field.required) {
+        if (field.required && isFieldVisible(field)) {
           const err = validateField(field.name, formData[field.name], field);
           if (err) {
             newErrors[field.name] = err;
@@ -495,6 +798,10 @@ const PermisConstruction = () => {
         {commonHeader}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {section.fields?.map(field => {
+            if (!isFieldVisible(field)) {
+              return null;
+            }
+
             if (field.type === 'radio') {
               return (
                 <div key={field.name} className="md:col-span-2 p-4 border rounded-lg bg-gray-50">
@@ -532,6 +839,7 @@ const PermisConstruction = () => {
                 options={field.options}
                 required={field.required}
                 error={errors[field.name]}
+                inputMode={field.inputMode}
                 className="p-4 border rounded-lg bg-gray-50"
               />
             );
@@ -602,6 +910,20 @@ const PermisConstruction = () => {
     const isLastSection = currentSection === (sidebarItems[currentStep]?.length || 1);
 
     if (isLastStep && isLastSection) {
+      const allSectionsCompleted = steps.every((step) =>
+        (sidebarItems[step.id] || []).every((section) =>
+          section.isDynamic ||
+          section.files ||
+          completedSections[`${step.id}-${section.id}`] ||
+          (step.id === currentStep && section.id === currentSection)
+        )
+      );
+
+      if (!allSectionsCompleted) {
+        toast.warning('Toutes les étapes obligatoires doivent être complétées avant la soumission.');
+        return;
+      }
+
       await handleSubmit();
     } else {
       const maxSections = sidebarItems[currentStep]?.length || 0;
@@ -706,6 +1028,8 @@ const PermisConstruction = () => {
         getStepProgress={getStepProgress}
         onReset={clearAllData}
         onStepChange={handleStepChange}
+        completedSections={completedSections}
+        sidebarItems={sidebarItems}
       />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

@@ -345,4 +345,71 @@ export const territoireService = {
       return [];
     }
   },
+
+  // Récupérer tous les fokotanys via l'API gateway du service territoire
+  async getAllFokotanys() {
+    try {
+      let allFokotanys = [];
+
+      // Essayer d'abord un endpoint global lorsqu'il est disponible
+      try {
+        let currentPage = 1;
+        let hasMorePages = true;
+
+        while (hasMorePages) {
+          const response = await axiosConfig.get(
+            `/serviceterritoire-v2/fokotanys?page=${currentPage}&limit=100`
+          );
+          const data = response.data?.data || response.data;
+          const fokotanys = Array.isArray(data) ? data : [];
+
+          allFokotanys = [...allFokotanys, ...fokotanys];
+          hasMorePages = fokotanys.length === 100;
+          currentPage++;
+        }
+      } catch (error) {
+        // Certaines versions du gateway n'exposent que l'endpoint par commune
+        if (error.response?.status !== 404) {
+          console.warn('[API] Endpoint global des fokotanys indisponible, regroupement par commune.', error);
+        }
+        allFokotanys = [];
+      }
+
+      // Retomber sur les routes par commune si aucun résultat global n'est obtenu
+      if (allFokotanys.length === 0) {
+        const communes = await this.getCommunes();
+
+        for (const commune of communes) {
+          const communeId = commune.formatted_id || commune.commune_id || commune.id;
+          if (!communeId) continue;
+
+          const fokotanys = await this.getFokotanys(communeId);
+          allFokotanys = [...allFokotanys, ...fokotanys];
+        }
+      }
+
+      const uniqueFokotanys = new Map();
+
+      allFokotanys.forEach((fokotany) => {
+        const name = fokotany.name || fokotany.nom;
+        if (!name) return;
+
+        const id = fokotany.fokotany_id || fokotany.id || name;
+        uniqueFokotanys.set(name, {
+          id,
+          fokotany_id: id,
+          formatted_id: fokotany.formatted_id || id,
+          name,
+          ...fokotany,
+        });
+      });
+
+      return [...uniqueFokotanys.values()].sort((a, b) =>
+        a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' })
+      );
+    } catch (error) {
+      console.error('[API] Erreur lors de la récupération de tous les fokotanys:', error);
+      throw new Error('Impossible de charger la liste des fokontanys.');
+    }
+  },
 };

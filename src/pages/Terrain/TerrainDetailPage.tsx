@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import {
-  Download,
-  FileText,
-  Map as MapIcon,
-} from "lucide-react";
-import { getTerrainById, type Terrain } from "../../data/terrainMock";
+import { toast } from "react-toastify";
+import PolygonDrawMap from "../../components/Terrain/PolygonDrawMap";
+import { terrainService, type TerrainRecord } from "../../services/api/terrainService";
+import { topoService, type TopoData } from "../../services/api/topoService";
 
 const Field = ({
   label,
@@ -44,63 +42,111 @@ const SectionCard = ({
   </section>
 );
 
-const PolygonMapPlaceholder = ({
-  label,
-  surface,
-  place,
-}: {
-  label: string;
-  surface: number;
-  place: string;
-}) => (
-  <div className="relative mt-4 rounded-xl border border-emerald-100 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 overflow-hidden h-56 md:h-64">
-    <div className="absolute inset-0 grid grid-cols-6 grid-rows-3 gap-px opacity-40">
-      {Array.from({ length: 18 }).map((_, i) => (
-        <div key={i} className="bg-emerald-100/60 dark:bg-emerald-900/30" />
-      ))}
-    </div>
-    <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/90 dark:bg-gray-900/80 text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-      <MapIcon className="w-3.5 h-3.5" />
-      Polygone · 4 sommets
-    </div>
-    <div className="absolute top-3 right-3 text-xs font-medium text-gray-500 dark:text-gray-400">
-      N ↑
-    </div>
-    <div className="absolute inset-0 flex items-center justify-center">
-      <div className="w-28 h-20 border-2 border-emerald-500 bg-emerald-400/20 dark:bg-emerald-500/20 rounded-sm rotate-[-8deg] flex flex-col items-center justify-center shadow-sm">
-        <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-          {label}
-        </span>
-        <span className="text-[11px] text-emerald-700 dark:text-emerald-300">
-          {surface.toLocaleString("fr-FR")} m²
-        </span>
-      </div>
-    </div>
-    <div className="absolute bottom-3 left-3 text-xs text-gray-600 dark:text-gray-400 bg-white/80 dark:bg-gray-900/70 px-2 py-1 rounded">
-      {place}
-    </div>
-    <div className="absolute bottom-3 right-3 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 bg-white/80 dark:bg-gray-900/70 px-2 py-1 rounded">
-      <span>−</span>
-      <span>100 %</span>
-      <span>+</span>
-    </div>
-  </div>
-);
+const formatArea = (value: number | null) =>
+  value && value > 0 ? `${value.toLocaleString("fr-FR")} m²` : "—";
+
+const FICTIONAL_TERRAIN_POLYGON = [
+  { lat: -18.9789, lng: 47.532 },
+  { lat: -18.97875, lng: 47.53305 },
+  { lat: -18.97955, lng: 47.53275 },
+  { lat: -18.9797, lng: 47.53185 },
+];
+
+const createFictionalPolygon = (
+  center: { lat: number; lng: number },
+  seed: number,
+  superficie: number
+) => {
+  let state = (Math.abs(Math.trunc(seed)) % 2147483646) + 1;
+  const random = () => {
+    state = (state * 16807) % 2147483647;
+    return (state - 1) / 2147483646;
+  };
+  const baseRadius = Math.min(
+    80,
+    Math.max(15, Math.sqrt(Math.max(superficie, 1) / Math.PI))
+  );
+  const metersPerDegree = 111320;
+  const longitudeScale =
+    metersPerDegree * Math.max(Math.cos((center.lat * Math.PI) / 180), 0.01);
+
+  return Array.from({ length: 4 }, (_, index) => {
+    const angle = (index * Math.PI * 2) / 4 + (random() - 0.5) * 0.2;
+    const radius = baseRadius * (0.75 + random() * 0.5);
+    const northing = Math.cos(angle) * radius;
+    const easting = Math.sin(angle) * radius;
+    return {
+      lat: center.lat + northing / metersPerDegree,
+      lng: center.lng + easting / longitudeScale,
+    };
+  });
+};
 
 const TerrainDetailPage = () => {
-  const { id } = useParams();
+  const { id_terrain } = useParams();
   const navigate = useNavigate();
-  const [terrain, setTerrain] = useState<Terrain | null>(null);
+  const [terrain, setTerrain] = useState<TerrainRecord | null>(null);
+  const [topo, setTopo] = useState<TopoData | null>(null);
+  const [topoError, setTopoError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (id) setTerrain(getTerrainById(id) ?? null);
-  }, [id]);
+    const loadTerrain = async () => {
+      if (!id_terrain) {
+        setError("Identifiant de terrain invalide.");
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError("");
+      try {
+        const record = await terrainService.getTerrainById(id_terrain);
+        if (!record) {
+          setTerrain(null);
+          setError("Terrain introuvable.");
+          return;
+        }
+        setTerrain(record);
+        setTopoError("");
+        try {
+          setTopo(await topoService.getTopoById(record.id_topo));
+        } catch (topoLoadError) {
+          setTopo(null);
+          setTopoError(
+            topoLoadError instanceof Error
+              ? topoLoadError.message
+              : "Impossible de charger les données topographiques."
+          );
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Impossible de charger le terrain.";
+        setError(message);
+        toast.error(message);
+      } finally {
+        setLoading(false);
+      }
+    };
+    void loadTerrain();
+  }, [id_terrain]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-[#0B1220]">
+        <main className="pt-8 px-4 md:px-8 max-w-6xl mx-auto">
+          <p className="text-gray-600 dark:text-gray-300">Chargement du terrain…</p>
+        </main>
+      </div>
+    );
+  }
 
   if (!terrain) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-[#0B1220]">
         <main className="pt-8 px-4 md:px-8 max-w-6xl mx-auto">
-          <p className="text-gray-600 dark:text-gray-300">Terrain introuvable.</p>
+          <p className="text-gray-600 dark:text-gray-300">{error}</p>
           <button
             type="button"
             onClick={() => navigate("/terrain")}
@@ -113,8 +159,36 @@ const TerrainDetailPage = () => {
     );
   }
 
-  const docsDisponibles = terrain.documents.filter((d) => d.status === "Disponible").length;
-  const docsNonFournis = terrain.documents.filter((d) => d.status === "Non fourni").length;
+  const tags = [
+    terrain.status_terrain,
+    topo?.num_parcelle ? `Parcelle ${topo.num_parcelle}` : `Topo n°${terrain.id_topo}`,
+    `Domaine n°${terrain.id_domaine}`,
+  ].filter(Boolean);
+  const topoLatitude = topo?.latitude;
+  const topoLongitude = topo?.longitude;
+  const topoPoint =
+    topoLatitude != null &&
+    topoLongitude != null &&
+    Number.isFinite(topoLatitude) &&
+    Number.isFinite(topoLongitude) &&
+    Math.abs(topoLatitude) <= 90 &&
+    Math.abs(topoLongitude) <= 180
+      ? { lat: topoLatitude, lng: topoLongitude }
+      : undefined;
+  const topoPolygon =
+    topo?.geometry && topo.geometry.length >= 3 && !topo.geometryApprox
+      ? topo.geometry
+      : null;
+  const displayedPolygon = topoPolygon
+    ? topoPolygon
+    : topoPoint && topo
+      ? createFictionalPolygon(topoPoint, topo.id_topo, topo.superficie)
+      : FICTIONAL_TERRAIN_POLYGON;
+  const polygonDescription = topoPolygon
+    ? "Périmètre transmis par le service topographie."
+    : topoPoint
+      ? "Périmètre fictif de démonstration généré autour des coordonnées du topo (4 points) ; il ne représente pas les limites réelles du terrain."
+      : "Périmètre fictif de démonstration : les coordonnées du topo ne sont pas disponibles et ce tracé ne représente pas les limites réelles du terrain.";
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0B1220]">
@@ -122,13 +196,13 @@ const TerrainDetailPage = () => {
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white">
-              {terrain.designation}
+              Terrain n°{terrain.id_terrain}
             </h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {terrain.id} · Enregistré dans MATAC le {terrain.registeredAt}
+              Données enregistrées dans MATAC
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {[terrain.statutFoncier, terrain.type, terrain.nature].map((tag) => (
+              {tags.map((tag) => (
                 <span
                   key={tag}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800"
@@ -139,156 +213,72 @@ const TerrainDetailPage = () => {
               ))}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => navigate("/terrain")}
-              className="px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
-            >
-              Retour à la liste
-            </button>
-            <button
-              type="button"
-              className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium"
-            >
-              Modifier
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/terrain")}
+            className="px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Retour à la liste
+          </button>
         </div>
 
-        {terrain.reference && (
-          <p className="text-right text-xs text-gray-500 dark:text-gray-400 mb-3">
-            Référence : {terrain.reference}
-          </p>
-        )}
-
         <SectionCard step={1} title="Identification et localisation">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-4">
-            <Field label="Identifiant du terrain" value={terrain.id} />
-            <Field label="Désignation du terrain" value={terrain.designation} />
-            <Field label="Date d'enregistrement dans MATAC" value={terrain.registeredAt} />
-            <Field label="Région" value={terrain.region} />
-            <Field label="District" value={terrain.district} />
-            <Field label="Commune" value={terrain.commune} />
-            <Field label="Fokontany" value={terrain.fokontany} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <Field label="Identifiant du terrain" value={terrain.id_terrain} />
+            <Field label="Désignation" value={terrain.designation_terrain} />
+            <Field label="Région" value={terrain.region || terrain.region_id} />
+            <Field label="District" value={terrain.district || terrain.district_id} />
+            <Field label="Commune" value={terrain.commune || terrain.commune_id} />
+            <Field label="Fokontany" value={terrain.fokontany || terrain.fokontany_id} />
+            <Field label="Statut du terrain" value={terrain.status_terrain} />
+            <Field label="Adresse / localisation" value={terrain.localisation_adresse} />
+            <Field label="Type de terrain" value={terrain.type_terrain} />
+            <Field label="Nature du terrain" value={terrain.nature_terrain} />
+            <Field label="Statut foncier" value={terrain.statut_foncier} />
+            <Field label="Usage actuel" value={terrain.usage_actuel} />
           </div>
-          <Field label="Localisation / Adresse" value={terrain.localisation} />
         </SectionCard>
 
-        <SectionCard step={2} title="Caractéristiques géographiques">
+        <SectionCard step={2} title="Données topographiques">
+          {topoError && (
+            <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">
+              Données du topo indisponibles : {topoError}
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <Field label="Type de terrain" value={terrain.type} />
-            <Field label="Nature du terrain" value={terrain.nature} />
+            <Field label="Numéro de titre" value={topo?.num_titre} />
+            <Field label="Numéro de parcelle" value={topo?.num_parcelle || "—"} />
+            <Field label="Indice" value={topo?.indice} />
+            <Field label="Superficie" value={formatArea(topo?.superficie ?? null)} />
+            <Field label="Identifiant topo" value={terrain.id_topo} />
+            <Field label="Section dite" value={topo?.section_dite} />
+            <Field label="Caton" value={topo?.caton} />
+            <Field label="Latitude" value={topo?.latitude ?? "—"} />
+            <Field label="Longitude" value={topo?.longitude ?? "—"} />
+            <Field label="Identifiant domaine" value={terrain.id_domaine} />
             <Field
-              label="Superficie"
-              value={`${terrain.surface.toLocaleString("fr-FR")} m²`}
+              label="Identifiants administratifs"
+              value={`${terrain.region_id} · ${terrain.district_id} · ${terrain.commune_id} · ${terrain.fokontany_id}`}
             />
-            <Field label="Géométrie du terrain" value={terrain.geometrie} />
           </div>
-          <PolygonMapPlaceholder
-            label={terrain.fokontany}
-            surface={terrain.surface}
-            place={`${terrain.commune} · ${terrain.region}`}
-          />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Limites illustratives · 4 sommets
-            </span>
-            <span>Schéma non géoréférencé · non certifié</span>
-          </div>
-        </SectionCard>
 
-        <SectionCard step={3} title="Situation foncière">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <Field label="Statut foncier" value={terrain.statutFoncier} />
-            <Field label="Usage actuel" value={terrain.usageActuel} />
-            <Field label="Référence du terrain" value={terrain.reference || "—"} />
-          </div>
-          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            Statut renseigné à titre d&apos;exemple. La présence de pièces ne vaut pas
-            validation juridique du terrain.
-          </p>
-        </SectionCard>
-
-        <SectionCard step={4} title="Documents justificatifs">
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            {docsDisponibles} documents disponibles · {docsNonFournis} types de pièces non
-            fournis. Les obligations conditionnelles dépendent du statut et de la
-            procédure.
-          </p>
-          <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-700">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 dark:bg-gray-800/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  <th className="px-4 py-3 font-medium">Type de document</th>
-                  <th className="px-4 py-3 font-medium">Obligation</th>
-                  <th className="px-4 py-3 font-medium">Disponibilité</th>
-                  <th className="px-4 py-3 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {terrain.documents.map((doc) => (
-                  <tr
-                    key={doc.type}
-                    className="border-t border-gray-100 dark:border-gray-700"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="text-gray-900 dark:text-gray-100">{doc.type}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
-                      {doc.obligation}
-                    </td>
-                    <td className="px-4 py-3">
-                      {doc.status === "Disponible" ? (
-                        <div>
-                          <p className="text-emerald-600 dark:text-emerald-400 font-medium">
-                            Disponible
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {doc.fileName}
-                            {doc.fileSize ? ` · ${doc.fileSize}` : ""}
-                          </p>
-                        </div>
-                      ) : (
-                        <div>
-                          <p className="text-amber-600 dark:text-amber-400 font-medium">
-                            Non fourni
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            Non fourni
-                          </p>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {doc.status === "Disponible" ? (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          Consulter
-                        </button>
-                      ) : (
-                        <span className="text-gray-300 dark:text-gray-600">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-5">
+            <PolygonDrawMap
+              key={`terrain-${terrain.id_terrain}-topo-${terrain.id_topo}`}
+              value={displayedPolygon}
+              referencePoint={topoPoint}
+              readOnly
+              height="240px"
+              label={topo?.num_titre || topo?.num_parcelle || `Topo n°${terrain.id_topo}`}
+            />
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+              {polygonDescription}
+            </p>
           </div>
         </SectionCard>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
-          <div>
-            <p>Enregistrement MATAC · {terrain.registeredAt}</p>
-            <p>Fiche illustrative · aucune certification foncière</p>
-          </div>
+          <p>Données MATAC · les pièces justificatives ne sont pas exposées par l&apos;API.</p>
           <button
             type="button"
             onClick={() => navigate("/terrain")}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { SetStateAction, useState } from 'react';
 
 export function usePermisConstruction() {
   const [currentStep, setCurrentStep] = useState(1);
@@ -81,7 +81,7 @@ export function usePermisConstruction() {
     }
   };
 
-  const handleSidebarClick = (itemId) => {
+  const handleSidebarClick = (itemId: SetStateAction<number>) => {
     setCurrentSection(itemId);
   };
 const [additionalDocuments, setAdditionalDocuments] = useState([]);
@@ -94,7 +94,7 @@ const handleAddDocument = () => {
     return step ? step.title : '';
   };
 
-  const handleInputChange = (field, value) => {
+  const handleInputChange = (field: any, value: any) => {
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -147,10 +147,10 @@ const handleAddDocument = () => {
       hauteurSousPlafond: 0
     }]);
   };
-  const removePiece = (index) => {
+  const removePiece = (index: number) => {
     setPieces(pieces.filter((_, i) => i !== index));
   };
-  const updatePiece = (index, field, value) => {
+  const updatePiece = (index: string | number, field: string | number, value: any) => {
     const updated = [...pieces];
     updated[index][field] = value;
     setPieces(updated);

@@ -1,10 +1,12 @@
+/// <reference types="vite/client" />
+
 /**
  * Module de configuration centralisé.
  * Lit les variables d'environnement VITE_* et lève une erreur explicite
  * au démarrage si l'une des variables requises est absente.
  */
 
-const getEnv = (key) => {
+const getEnv = (key: string) => {
   const value = import.meta.env[key];
   if (!value) {
     throw new Error(
