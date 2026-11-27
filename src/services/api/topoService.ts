@@ -6,10 +6,15 @@ export interface TopoPoint {
 }
 
 export interface TopoData {
+  [key: string]: unknown;
   id_topo: number;
   titre: string;
+  num_titre: string;
   num_parcelle: string;
+  indice: string | null;
   superficie: number;
+  section_dite: string | null;
+  caton: string | null;
   latitude: number | null;
   longitude: number | null;
   geometry: TopoPoint[] | null;
@@ -17,6 +22,16 @@ export interface TopoData {
 }
 
 type RawTopo = Record<string, unknown>;
+type TopoListParams = {
+  search?: string;
+  sortBy?: "id_topo" | "num_titre" | "num_parcelle" | "superficie" | "section_dite" | "caton";
+  sortOrder?: "ASC" | "DESC";
+};
+type TopoListResponse = {
+  data?: unknown;
+  meta?: { pagination?: { total_pages?: unknown } };
+  links?: { totalpage?: unknown };
+};
 
 const toNumber = (value: unknown): number | null => {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -111,10 +126,15 @@ const resolveGeometry = (
 const normalizeTopo = (raw: RawTopo, fallbackId?: number): TopoData => {
   const geometry = resolveGeometry(raw);
   return {
+    ...raw,
     id_topo: toNumber(raw.id_topo) ?? fallbackId ?? 0,
-    titre: String(raw.titre ?? ""),
+    titre: String(raw.titre ?? raw.num_titre ?? ""),
+    num_titre: String(raw.num_titre ?? raw.titre ?? ""),
     num_parcelle: String(raw.num_parcelle ?? ""),
+    indice: raw.indice == null ? null : String(raw.indice),
     superficie: toNumber(raw.superficie) ?? 0,
+    section_dite: raw.section_dite == null ? null : String(raw.section_dite),
+    caton: raw.caton == null ? null : String(raw.caton),
     latitude: toNumber(raw.latitude),
     longitude: toNumber(raw.longitude),
     geometry: geometry.points,
@@ -123,12 +143,42 @@ const normalizeTopo = (raw: RawTopo, fallbackId?: number): TopoData => {
 };
 
 export const topoService = {
-  async getTopos(): Promise<TopoData[]> {
+  async getTopos(params: TopoListParams = {}): Promise<TopoData[]> {
     try {
-      const response = await axiosConfig.get("/servicetopographie/topos");
-      const data = response.data?.data ?? response.data;
-      const topos = Array.isArray(data) ? (data as RawTopo[]) : [];
-      return topos.map((raw) => normalizeTopo(raw));
+      const limit = 100;
+      const allTopos: TopoData[] = [];
+      let page = 1;
+      let totalPages: number | null = null;
+      let hasMorePages = true;
+
+      while (hasMorePages) {
+        const response = await axiosConfig.get<TopoListResponse>("/servicetopographie/topos", {
+          params: {
+            ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+            sortBy: params.sortBy ?? "id_topo",
+            sortOrder: params.sortOrder ?? "ASC",
+            limit,
+            page,
+          },
+        });
+        const body = response.data;
+        const rows = body?.data ?? body;
+        const pageTopos = Array.isArray(rows) ? (rows as RawTopo[]) : [];
+        allTopos.push(...pageTopos.map((raw) => normalizeTopo(raw)));
+
+        const reportedPages = toNumber(
+          body?.meta?.pagination?.total_pages ?? body?.links?.totalpage
+        );
+        if (reportedPages !== null) {
+          totalPages = reportedPages;
+          hasMorePages = page < totalPages;
+        } else {
+          hasMorePages = pageTopos.length === limit;
+        }
+        page += 1;
+      }
+
+      return allTopos;
     } catch (error) {
       console.error("[topoService] Erreur lors de la récupération des topos:", error);
       throw new Error("Impossible de charger les topos.");

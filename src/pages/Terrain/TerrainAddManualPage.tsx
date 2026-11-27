@@ -336,9 +336,9 @@ const TerrainAddManualPage = () => {
       return;
     }
 
-    const idTopoValue = idTopo.trim();
-    if (!idTopoValue) {
-      const message = "Veuillez renseigner id_topo.";
+    const idTopoValue = Number(idTopo);
+    if (!Number.isInteger(idTopoValue) || idTopoValue <= 0) {
+      const message = "id_topo doit être un nombre entier positif.";
       setSubmitError(message);
       toast.error(message);
       return;
@@ -804,17 +804,17 @@ const TerrainAddManualPage = () => {
                   <option value="">
                     {loadingTopos
                       ? "Chargement des topos…"
-                      : "Sélectionner un numéro de parcelle"}
+                        : "Sélectionner un numéro de titre"}
                   </option>
                   {topos.map((topo) => (
                     <option key={topo.id_topo} value={String(topo.id_topo)}>
-                      {topo.num_parcelle || `Topo n°${topo.id_topo}`}
-                      {topo.titre ? ` · ${topo.titre}` : ""}
+                      {topo.num_titre || `Topo n°${topo.id_topo}`}
+                      {topo.num_parcelle ? ` · Parcelle ${topo.num_parcelle}` : ""}
                     </option>
                   ))}
                 </select>
                 <p className="mt-1 text-xs text-gray-400">
-                  Numéros de parcelle récupérés depuis le service topographie.
+                  Numéros de titre récupérés depuis le service topographie.
                 </p>
               </div>
               <div>

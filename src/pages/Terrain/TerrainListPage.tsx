@@ -307,7 +307,7 @@ const TerrainListPage = () => {
         district_id: editForm.district_id.trim(),
         commune_id: editForm.commune_id.trim(),
         fokontany_id: editForm.fokontany_id.trim(),
-        id_topo: String(idTopo),
+        id_topo: idTopo,
         status_terrain: editForm.status_terrain.trim(),
       });
       setTerrains((prev) =>
@@ -319,7 +319,7 @@ const TerrainListPage = () => {
                 district_id: editForm.district_id.trim(),
                 commune_id: editForm.commune_id.trim(),
                 fokontany_id: editForm.fokontany_id.trim(),
-                id_topo: String(idTopo),
+                id_topo: idTopo,
                 status_terrain: editForm.status_terrain.trim(),
               }
             : t
@@ -358,8 +358,8 @@ const TerrainListPage = () => {
 
   const topoSelectOptions = topoOptions.map((topo) => ({
     id: String(topo.id_topo),
-    label: `${topo.num_parcelle || `Topo n°${topo.id_topo}`}${
-      topo.titre ? ` · ${topo.titre}` : ""
+    label: `${topo.num_titre || `Topo n°${topo.id_topo}`}${
+      topo.num_parcelle ? ` · Parcelle ${topo.num_parcelle}` : ""
     }`,
   }));
   if (editForm.id_topo && !topoSelectOptions.some((o) => o.id === editForm.id_topo)) {

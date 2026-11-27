@@ -6,7 +6,7 @@ export interface CreateTerrainPayload {
   district_id: string;
   commune_id: string;
   fokontany_id: string;
-  id_topo: string;
+  id_topo: number;
   id_domaine: string;
   status_terrain: string;
   designation_terrain?: string;
@@ -27,7 +27,7 @@ export interface TerrainRecord {
   district_id: string;
   commune_id: string;
   fokontany_id: string;
-  id_topo: string;
+  id_topo: number;
   id_domaine: string;
   status_terrain: string;
   region: string;
@@ -51,7 +51,7 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
               ""
           )
         : String(fokontany ?? ""),
-    id_topo: String(terrain.id_topo ?? ""),
+    id_topo: Number(terrain.id_topo ?? 0),
     id_domaine: String(terrain.id_domaine ?? ""),
     status_terrain: String(terrain.status_terrain ?? ""),
     region: String(terrain.region ?? ""),
