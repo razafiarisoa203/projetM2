@@ -356,45 +356,13 @@ function Allignement() {
     setSubmitMessage('');
 
     try {
-      const baseTerrainData = {
-        adresse: formData.adresse || 'Adresse par défaut',
-        superficie: parseFloat(formData.superficie) || 0,
-        longitude: formData.longitude ? parseFloat(formData.longitude) : 0,
-        latitude: formData.latitude ? parseFloat(formData.latitude) : 0,
-        statut_terrain: statutTerrain,
-      };
-
-      const terrainData = { ...baseTerrainData };
-
-      if (statutTerrain === 'titre') {
-        terrainData.num_titre = formData.num_titre || 'TITRE-' + Date.now();
-        terrainData.nom_proprietaire = formData.nom_proprietaire || 'Propriétaire';
-        terrainData.num_parcelle = formData.num_parcelle || 'PARC-' + Date.now();
-        terrainData.section_dite = formData.section_dite || 'Section';
-        terrainData.canton = formData.canton || 'Canton';
-        terrainData.indice = formData.indice || '';
-      } else if (statutTerrain === 'cadastre') {
-        terrainData.num_titre = formData.num_titre || 'CADASTRE-' + Date.now();
-        terrainData.nom_proprietaire = formData.nom_proprietaire || 'Propriétaire cadastre';
-        terrainData.num_parcelle = formData.num_parcelle || 'PARC-' + Date.now();
-        terrainData.section_dite = formData.section_dite || 'Section cadastre';
-        terrainData.canton = formData.canton || 'Canton';
-      } else if (statutTerrain === 'certificat-foncier') {
-        terrainData.num_titre = formData.num_titre || 'CERT-FONCIER-' + Date.now();
-        terrainData.nom_proprietaire = formData.nom_proprietaire || 'Propriétaire certificat foncier';
-        terrainData.num_parcelle = formData.num_parcelle || 'CF-' + Date.now();
-        terrainData.section_dite = formData.section_dite || 'Section CF';
-        terrainData.canton = formData.canton || 'Canton';
-        terrainData.num_karatany = formData.num_karatany || '';
-        terrainData.fokotany = formData.fokotany || '';
-      }
-
-      const terrainResult = await alignmentService.createTerrain(terrainData);
-
-      if (!terrainResult) {
-        console.error('Erreur : terrain non créé ou id_terrain manquant', terrainResult);
-        setSubmitMessage('Erreur interne : impossible de créer le terrain.');
-        return;
+      if (
+        !selectedParcelleId ||
+        !selectedParcelle ||
+        selectedParcelle.status_terrain.trim().toUpperCase() !== 'ACTIF' ||
+        !terrainVerified
+      ) {
+        throw new Error('Sélectionnez et validez un terrain actif avant la soumission.');
       }
 
       const certFile = files.find((f) => f.type === 'certificat');
@@ -410,7 +378,7 @@ function Allignement() {
         nif: formData.nif || '000000000000',
         id_cert_sit_jur: certFile ? certFile.name : null,
         id_plan_off: planFile ? planFile.name : null,
-        id_terrain: terrainResult?.id_terrain ?? terrainResult?.data?.id_terrain ?? formData.id_terrain,
+        id_terrain: selectedParcelleId,
         nom_demandaire: qualiteDemandeur === 'mandataire' ? (formData.nom_demandaire || formData.nom2 || ' ') : (formData.nom || ' '),
         prenom_mandataire: qualiteDemandeur === 'mandataire' ? (formData.prenom_mandataire || formData.prenoms2 || ' ') : (formData.prenoms || ' '),
         cin_passeport_demandaire: qualiteDemandeur === 'mandataire' ? (formData.cin_passeport_demandaire || formData.cinPasseport2 || ' ') : (formData.cinPasseport || ' '),

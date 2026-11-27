@@ -1,9 +1,9 @@
 // src/pages/AlignmentListPage.jsx
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import Sidebar from "../components/Sidebar";
-import HeaderDashboard from "../components/HeaderDashboard";
-import { alignmentService } from "../services/api/alignmentService";
+import { useNavigate }                  from "react-router-dom";
+import Sidebar                          from "../components/Sidebar";
+import HeaderDashboard                  from "../components/HeaderDashboard";
+import { alignmentService }             from "../services/api/alignmentService";
 import {
   Eye,
   FileText,
@@ -21,7 +21,7 @@ import {
   ChevronLeft,
   X,
 } from "lucide-react";
-import { jsPDF } from "jspdf";
+import { jsPDF }                        from "jspdf";
 
 /* ====================== CONFIG ====================== */
 
