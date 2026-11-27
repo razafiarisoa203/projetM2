@@ -20,7 +20,6 @@ import {
   ChevronLeft,
   X,
 } from "lucide-react";
-import { authService } from "../services/api/authService";
 
 /* ====================== CONFIG ====================== */
 
@@ -233,26 +232,6 @@ const ConstructionListPage = () => {
 
   const itemsPerPage = 6;
 
-  const resolveMandataireId = () => {
-    try {
-      const fromAuth = authService.getUserInfo() || {};
-      const fromProfile = JSON.parse(
-        sessionStorage.getItem("user_profile") || "{}"
-      );
-
-      return (
-        fromAuth.id_citizen ||
-        fromAuth.citizen_id ||
-        fromAuth.citizen?.id_citizen ||
-        fromProfile.id_citizen ||
-        fromProfile.citizen?.id_citizen ||
-        null
-      );
-    } catch {
-      return null;
-    }
-  };
-
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 1024);
     window.addEventListener("resize", handleResize);
@@ -269,17 +248,7 @@ const ConstructionListPage = () => {
       setLoading(true);
       setError("");
 
-      const idMandataire = resolveMandataireId();
-
-      if (!idMandataire) {
-        setConstructions([]);
-        setError("Utilisateur non identifié. Reconnectez-vous.");
-        return;
-      }
-
-      const list = await constructionService.getConstructionMandataire(
-        idMandataire
-      );
+      const list = await constructionService.getConstructions();
       setConstructions(Array.isArray(list) ? list : []);
     } catch (err) {
       console.error("Erreur:", err);

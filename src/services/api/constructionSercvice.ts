@@ -1,6 +1,24 @@
 import axiosConfig from "./axios.config";
 
 export const constructionService = {
+  async getConstructions() {
+    try {
+      const response = await axiosConfig.get("/serviceconstruction/construction");
+      const data = response.data?.data ?? response.data;
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.constructions)) return data.constructions;
+      if (Array.isArray(data?.items)) return data.items;
+      if (Array.isArray(data?.data)) return data.data;
+      return [];
+    } catch (error) {
+      if (error.response?.status === 404) {
+        return [];
+      }
+      console.error("Erreur lors de la récupération des constructions:", error);
+      throw error;
+    }
+  },
+
   async getConstructionMandataire(id_mandataire) {
     if (!id_mandataire || id_mandataire === "undefined" || id_mandataire === "null") {
       console.warn("[constructionService] id_mandataire invalide:", id_mandataire);
