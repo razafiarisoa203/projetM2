@@ -24,6 +24,8 @@ type PolygonDrawMapProps = {
   readOnly?: boolean;
   /** Polygone de référence (ex. topo), affiché en lecture seule */
   readOnlyPolygon?: LatLngPoint[];
+  /** Position ponctuelle de référence (ex. coordonnées du topo) */
+  referencePoint?: LatLngPoint;
 };
 
 /** Surface approximative d'un polygone en m² (projection équirectangulaire locale). */
@@ -68,17 +70,21 @@ export default function PolygonDrawMap({
   label,
   readOnly = false,
   readOnlyPolygon,
+  referencePoint,
 }: PolygonDrawMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const drawnItemsRef = useRef<L.FeatureGroup | null>(null);
   const drawControlRef = useRef<L.Control.Draw | null>(null);
   const readOnlyLayerRef = useRef<L.Polygon | null>(null);
+  const referenceMarkerRef = useRef<L.CircleMarker | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [vertexCount, setVertexCount] = useState(value?.length ?? 0);
   const [drawing, setDrawing] = useState(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const referenceLat = referencePoint?.lat;
+  const referenceLng = referencePoint?.lng;
 
   const emit = (points: LatLngPoint[]) => {
     setVertexCount(points.length);
@@ -240,6 +246,45 @@ export default function PolygonDrawMap({
     readOnlyLayerRef.current = polygon;
     mapRef.current.fitBounds(polygon.getBounds(), { padding: [24, 24] });
   }, [readOnlyPolygon]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    referenceMarkerRef.current?.removeFrom(map);
+    referenceMarkerRef.current = null;
+    if (referenceLat === undefined || referenceLng === undefined) return;
+
+    const marker = L.circleMarker(
+      [referenceLat, referenceLng],
+      {
+        radius: 7,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#dc2626",
+        fillOpacity: 1,
+      }
+    )
+      .bindTooltip("Position du topo")
+      .addTo(map);
+    referenceMarkerRef.current = marker;
+
+    const polygon = drawnItemsRef.current?.getLayers()[0];
+    if (polygon instanceof L.Polygon) {
+      map.fitBounds(polygon.getBounds().extend(marker.getLatLng()), {
+        padding: [24, 24],
+      });
+    } else {
+      map.panTo(marker.getLatLng());
+    }
+
+    return () => {
+      marker.removeFrom(map);
+      if (referenceMarkerRef.current === marker) {
+        referenceMarkerRef.current = null;
+      }
+    };
+  }, [referenceLat, referenceLng]);
 
   const startDraw = () => {
     if (!mapRef.current || readOnly) return;

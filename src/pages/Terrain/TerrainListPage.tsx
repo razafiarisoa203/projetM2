@@ -97,7 +97,7 @@ const TerrainListPage = () => {
     status_terrain: "ACTIF",
   });
   const [savingEdit, setSavingEdit] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [adminOptions, setAdminOptions] = useState<AdminOptions>(emptyAdminOptions);
   const [loadingAdmin, setLoadingAdmin] = useState({
     regions: false,
@@ -358,8 +358,8 @@ const TerrainListPage = () => {
 
   const topoSelectOptions = topoOptions.map((topo) => ({
     id: String(topo.id_topo),
-    label: `${topo.num_parcelle || `Topo n°${topo.id_topo}`}${
-      topo.titre ? ` · ${topo.titre}` : ""
+    label: `${topo.num_titre || `Topo n°${topo.id_topo}`}${
+      topo.num_parcelle ? ` · Parcelle ${topo.num_parcelle}` : ""
     }`,
   }));
   if (editForm.id_topo && !topoSelectOptions.some((o) => o.id === editForm.id_topo)) {
@@ -367,7 +367,7 @@ const TerrainListPage = () => {
   }
 
   const topoSurfaceById = useMemo(
-    () => new Map(topoOptions.map((topo) => [topo.id_topo, topo.superficie])),
+    () => new Map(topoOptions.map((topo) => [String(topo.id_topo), topo.superficie])),
     [topoOptions]
   );
 
@@ -413,7 +413,7 @@ const TerrainListPage = () => {
           t.district,
           t.status_terrain,
           t.id_topo,
-          formatSurface(topoSurfaceById.get(t.id_topo)),
+          formatSurface(topoSurfaceById.get(String(t.id_topo))),
         ].some((value) => String(value).toLowerCase().includes(q));
 
       const matchesCommune =
@@ -684,7 +684,7 @@ const TerrainListPage = () => {
                         </p>
                       </td>
                       <td className="px-5 py-4 text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                        {formatSurface(topoSurfaceById.get(t.id_topo))}
+                        {formatSurface(topoSurfaceById.get(String(t.id_topo)))}
                       </td>
                       <td className="px-5 py-4">{statusBadge(t.status_terrain)}</td>
                       <td className="px-5 py-4">

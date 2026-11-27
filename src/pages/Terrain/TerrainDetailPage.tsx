@@ -45,17 +45,55 @@ const SectionCard = ({
 const formatArea = (value: number | null) =>
   value && value > 0 ? `${value.toLocaleString("fr-FR")} m²` : "—";
 
+const FICTIONAL_TERRAIN_POLYGON = [
+  { lat: -18.9789, lng: 47.532 },
+  { lat: -18.97875, lng: 47.53305 },
+  { lat: -18.97955, lng: 47.53275 },
+  { lat: -18.9797, lng: 47.53185 },
+];
+
+const createFictionalPolygon = (
+  center: { lat: number; lng: number },
+  seed: number,
+  superficie: number
+) => {
+  let state = (Math.abs(Math.trunc(seed)) % 2147483646) + 1;
+  const random = () => {
+    state = (state * 16807) % 2147483647;
+    return (state - 1) / 2147483646;
+  };
+  const baseRadius = Math.min(
+    80,
+    Math.max(15, Math.sqrt(Math.max(superficie, 1) / Math.PI))
+  );
+  const metersPerDegree = 111320;
+  const longitudeScale =
+    metersPerDegree * Math.max(Math.cos((center.lat * Math.PI) / 180), 0.01);
+
+  return Array.from({ length: 4 }, (_, index) => {
+    const angle = (index * Math.PI * 2) / 4 + (random() - 0.5) * 0.2;
+    const radius = baseRadius * (0.75 + random() * 0.5);
+    const northing = Math.cos(angle) * radius;
+    const easting = Math.sin(angle) * radius;
+    return {
+      lat: center.lat + northing / metersPerDegree,
+      lng: center.lng + easting / longitudeScale,
+    };
+  });
+};
+
 const TerrainDetailPage = () => {
   const { id_terrain } = useParams();
   const navigate = useNavigate();
   const [terrain, setTerrain] = useState<TerrainRecord | null>(null);
   const [topo, setTopo] = useState<TopoData | null>(null);
+  const [topoError, setTopoError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const loadTerrain = async () => {
-      if (!id_terrain || !/^\d+$/.test(id_terrain)) {
+      if (!id_terrain) {
         setError("Identifiant de terrain invalide.");
         setLoading(false);
         return;
@@ -64,17 +102,23 @@ const TerrainDetailPage = () => {
       setLoading(true);
       setError("");
       try {
-        const record = await terrainService.getTerrainById(Number(id_terrain));
+        const record = await terrainService.getTerrainById(id_terrain);
         if (!record) {
           setTerrain(null);
           setError("Terrain introuvable.");
           return;
         }
         setTerrain(record);
+        setTopoError("");
         try {
           setTopo(await topoService.getTopoById(record.id_topo));
-        } catch {
+        } catch (topoLoadError) {
           setTopo(null);
+          setTopoError(
+            topoLoadError instanceof Error
+              ? topoLoadError.message
+              : "Impossible de charger les données topographiques."
+          );
         }
       } catch (err) {
         const message =
@@ -120,6 +164,31 @@ const TerrainDetailPage = () => {
     topo?.num_parcelle ? `Parcelle ${topo.num_parcelle}` : `Topo n°${terrain.id_topo}`,
     `Domaine n°${terrain.id_domaine}`,
   ].filter(Boolean);
+  const topoLatitude = topo?.latitude;
+  const topoLongitude = topo?.longitude;
+  const topoPoint =
+    topoLatitude != null &&
+    topoLongitude != null &&
+    Number.isFinite(topoLatitude) &&
+    Number.isFinite(topoLongitude) &&
+    Math.abs(topoLatitude) <= 90 &&
+    Math.abs(topoLongitude) <= 180
+      ? { lat: topoLatitude, lng: topoLongitude }
+      : undefined;
+  const topoPolygon =
+    topo?.geometry && topo.geometry.length >= 3 && !topo.geometryApprox
+      ? topo.geometry
+      : null;
+  const displayedPolygon = topoPolygon
+    ? topoPolygon
+    : topoPoint && topo
+      ? createFictionalPolygon(topoPoint, topo.id_topo, topo.superficie)
+      : FICTIONAL_TERRAIN_POLYGON;
+  const polygonDescription = topoPolygon
+    ? "Périmètre transmis par le service topographie."
+    : topoPoint
+      ? "Périmètre fictif de démonstration généré autour des coordonnées du topo (4 points) ; il ne représente pas les limites réelles du terrain."
+      : "Périmètre fictif de démonstration : les coordonnées du topo ne sont pas disponibles et ce tracé ne représente pas les limites réelles du terrain.";
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0B1220]">
@@ -156,20 +225,34 @@ const TerrainDetailPage = () => {
         <SectionCard step={1} title="Identification et localisation">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             <Field label="Identifiant du terrain" value={terrain.id_terrain} />
+            <Field label="Désignation" value={terrain.designation_terrain} />
             <Field label="Région" value={terrain.region || terrain.region_id} />
             <Field label="District" value={terrain.district || terrain.district_id} />
             <Field label="Commune" value={terrain.commune || terrain.commune_id} />
             <Field label="Fokontany" value={terrain.fokontany || terrain.fokontany_id} />
             <Field label="Statut du terrain" value={terrain.status_terrain} />
+            <Field label="Adresse / localisation" value={terrain.localisation_adresse} />
+            <Field label="Type de terrain" value={terrain.type_terrain} />
+            <Field label="Nature du terrain" value={terrain.nature_terrain} />
+            <Field label="Statut foncier" value={terrain.statut_foncier} />
+            <Field label="Usage actuel" value={terrain.usage_actuel} />
           </div>
         </SectionCard>
 
         <SectionCard step={2} title="Données topographiques">
+          {topoError && (
+            <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">
+              Données du topo indisponibles : {topoError}
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <Field label="Numéro de titre" value={topo?.num_titre} />
             <Field label="Numéro de parcelle" value={topo?.num_parcelle || "—"} />
-            <Field label="Titre du topo" value={topo?.titre || "—"} />
+            <Field label="Indice" value={topo?.indice} />
             <Field label="Superficie" value={formatArea(topo?.superficie ?? null)} />
             <Field label="Identifiant topo" value={terrain.id_topo} />
+            <Field label="Section dite" value={topo?.section_dite} />
+            <Field label="Caton" value={topo?.caton} />
             <Field label="Latitude" value={topo?.latitude ?? "—"} />
             <Field label="Longitude" value={topo?.longitude ?? "—"} />
             <Field label="Identifiant domaine" value={terrain.id_domaine} />
@@ -179,25 +262,19 @@ const TerrainDetailPage = () => {
             />
           </div>
 
-          {topo?.geometry && topo.geometry.length >= 3 ? (
-            <div className="mt-5">
-              <PolygonDrawMap
-                value={topo.geometry}
-                readOnly
-                height="240px"
-                label={topo.num_parcelle || `Topo n°${terrain.id_topo}`}
-              />
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                {topo?.geometryApprox
-                  ? "Périmètre approximatif calculé à partir du point topo et de la superficie."
-                  : "Périmètre transmis par le service topographie."}
-              </p>
-            </div>
-          ) : (
-            <p className="mt-5 text-sm text-gray-500 dark:text-gray-400">
-              Aucun périmètre de polygone n&apos;est disponible pour ce topo.
+          <div className="mt-5">
+            <PolygonDrawMap
+              key={`terrain-${terrain.id_terrain}-topo-${terrain.id_topo}`}
+              value={displayedPolygon}
+              referencePoint={topoPoint}
+              readOnly
+              height="240px"
+              label={topo?.num_titre || topo?.num_parcelle || `Topo n°${terrain.id_topo}`}
+            />
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+              {polygonDescription}
             </p>
-          )}
+          </div>
         </SectionCard>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">

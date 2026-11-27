@@ -72,9 +72,7 @@ const TerrainAddByReferencePage = () => {
     setTopo(null);
     try {
       let record: TerrainRecord | null = null;
-      if (/^\d+$/.test(value)) {
-        record = await terrainService.getTerrainById(Number(value));
-      }
+      record = await terrainService.getTerrainById(value);
 
       if (!record) {
         const [terrains, topos] = await Promise.all([
@@ -86,7 +84,9 @@ const TerrainAddByReferencePage = () => {
           (item) => item.num_parcelle.toLowerCase() === normalized
         );
         record =
-          terrains.find((item) => item.id_topo === matchedTopo?.id_topo) ??
+          terrains.find(
+            (item) => item.id_topo === (matchedTopo?.id_topo ?? -1)
+          ) ??
           terrains.find(
             (item) =>
               item.fokontany_id === value ||
