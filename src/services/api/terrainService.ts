@@ -30,6 +30,12 @@ export interface TerrainRecord {
   id_topo: number;
   id_domaine: string;
   status_terrain: string;
+  designation_terrain: string | null;
+  localisation_adresse: string | null;
+  type_terrain: string | null;
+  nature_terrain: string | null;
+  statut_foncier: string | null;
+  usage_actuel: string | null;
   region: string;
   district: string;
   commune: string;
@@ -54,6 +60,14 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
     id_topo: Number(terrain.id_topo ?? 0),
     id_domaine: String(terrain.id_domaine ?? ""),
     status_terrain: String(terrain.status_terrain ?? ""),
+    designation_terrain:
+      terrain.designation_terrain == null ? null : String(terrain.designation_terrain),
+    localisation_adresse:
+      terrain.localisation_adresse == null ? null : String(terrain.localisation_adresse),
+    type_terrain: terrain.type_terrain == null ? null : String(terrain.type_terrain),
+    nature_terrain: terrain.nature_terrain == null ? null : String(terrain.nature_terrain),
+    statut_foncier: terrain.statut_foncier == null ? null : String(terrain.statut_foncier),
+    usage_actuel: terrain.usage_actuel == null ? null : String(terrain.usage_actuel),
     region: String(terrain.region ?? ""),
     district: String(terrain.district ?? ""),
     commune: String(terrain.commune ?? ""),

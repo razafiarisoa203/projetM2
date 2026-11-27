@@ -188,7 +188,11 @@ export const topoService = {
   async getTopoById(idTopo: string | number): Promise<TopoData> {
     try {
       const response = await axiosConfig.get(`/servicetopographie/topos/${idTopo}`);
-      const raw = (response.data ?? {}) as RawTopo;
+      const payload = response.data?.data ?? response.data;
+      if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+        throw new Error("Réponse invalide du service topographie.");
+      }
+      const raw = payload as RawTopo;
       return normalizeTopo(raw, idTopo);
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response?.status;
