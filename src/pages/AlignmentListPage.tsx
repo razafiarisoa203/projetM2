@@ -139,12 +139,19 @@ const getRawStatus = (a) => a?.statut_alignement || a?.status || "";
 // Transforme n'importe quelle valeur de statut en clé normalisée
 const getStatusKey = (value) => {
   const n = normalize(value).replace(/[_\-\s]+/g, " ");
-  if (!n) return "en_attente";
+  if (!n) return "inconnu";
   if (n.includes("rejet") || n.includes("refus")) return "rejete";
-  if (n.includes("approuv") || n.includes("valid") || n.includes("trait"))
-    return "approuve";
-  if (n.includes("cours") || n.includes("recu")) return "en_cours";
   if (n.includes("attente")) return "en_attente";
+  if (n.includes("cours") || n.includes("recu")) return "en_cours";
+  if (
+    n.includes("approuv") ||
+    n.includes("valid") ||
+    n === "traite" ||
+    n.startsWith("traite ") ||
+    n.includes("delivr")
+  ) {
+    return "approuve";
+  }
   return "inconnu";
 };
 
