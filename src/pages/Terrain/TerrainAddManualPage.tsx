@@ -418,7 +418,7 @@ const TerrainAddManualPage = () => {
       return;
     }
     if (!idTopo.trim() || !statusTerrain.trim()) {
-      const message = "Veuillez renseigner id_topo et status_terrain.";
+      const message = "Veuillez sélectionner un numéro de parcelle et un statut de terrain.";
       setSubmitError(message);
       toast.error(message);
       return;
@@ -426,7 +426,7 @@ const TerrainAddManualPage = () => {
 
     const idTopoValue = Number(idTopo);
     if (!Number.isInteger(idTopoValue) || idTopoValue <= 0) {
-      const message = "id_topo doit être un nombre entier positif.";
+      const message = "Le numéro de parcelle sélectionné est invalide.";
       setSubmitError(message);
       toast.error(message);
       return;
@@ -897,7 +897,7 @@ const TerrainAddManualPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               <div>
                 <label className="block text-xs text-gray-500 mb-1">
-                  id_topo <span className="text-red-500">*</span>
+                  Numéro de parcelle <span className="text-red-500">*</span>
                 </label>
                 <select
                   className={selectClass}

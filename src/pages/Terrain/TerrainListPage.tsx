@@ -42,7 +42,7 @@ const emptyAdminOptions: AdminOptions = {
   fokontanys: [],
 };
 
-const optionsWithCurrent = (
+const optionsWithCurrent = ( 
   options: SelectOption[],
   currentId: string,
   currentName?: string
@@ -296,7 +296,7 @@ const TerrainListPage = () => {
 
     const idTopo = Number(editForm.id_topo);
     if (!Number.isInteger(idTopo)) {
-      toast.error("id_topo doit être un nombre entier.");
+      toast.error("Le numéro de parcelle sélectionné est invalide.");
       return;
     }
 
