@@ -1,22 +1,36 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import PolygonDrawMap from "../../components/Terrain/PolygonDrawMap";
+import PolygonDrawMap, {
+  type LatLngPoint,
+} from "../../components/Terrain/PolygonDrawMap";
 import { terrainService, type TerrainRecord } from "../../services/api/terrainService";
 import { topoService, type TopoData } from "../../services/api/topoService";
 
 const Field = ({
   label,
   value,
+  onClick,
 }: {
   label: string;
   value?: string | number | null;
+  onClick?: () => void;
 }) => (
   <div>
     <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{label}</p>
-    <p className="text-sm font-medium text-gray-900 dark:text-white">
-      {value ?? "—"}
-    </p>
+    {onClick ? (
+      <button
+        type="button"
+        onClick={onClick}
+        className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+      >
+        {value ?? "—"}
+      </button>
+    ) : (
+      <p className="text-sm font-medium text-gray-900 dark:text-white">
+        {value ?? "—"}
+      </p>
+    )}
   </div>
 );
 
@@ -88,6 +102,8 @@ const TerrainDetailPage = () => {
   const [terrain, setTerrain] = useState<TerrainRecord | null>(null);
   const [topo, setTopo] = useState<TopoData | null>(null);
   const [topoError, setTopoError] = useState("");
+  const [parcelPolygon, setParcelPolygon] = useState<LatLngPoint[] | null>(null);
+  const [parcelMessage, setParcelMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -101,6 +117,8 @@ const TerrainDetailPage = () => {
 
       setLoading(true);
       setError("");
+      setParcelPolygon(null);
+      setParcelMessage("");
       try {
         const record = await terrainService.getTerrainById(id_terrain);
         if (!record) {
@@ -190,6 +208,18 @@ const TerrainDetailPage = () => {
       ? "Périmètre fictif de démonstration généré autour des coordonnées du topo (4 points) ; il ne représente pas les limites réelles du terrain."
       : "Périmètre fictif de démonstration : les coordonnées du topo ne sont pas disponibles et ce tracé ne représente pas les limites réelles du terrain.";
 
+  const showParcelBoundary = () => {
+    if (!topoPolygon) {
+      setParcelPolygon(null);
+      setParcelMessage(
+        "Aucune limite géographique disponible pour cette parcelle dans le service topographie."
+      );
+      return;
+    }
+    setParcelMessage("");
+    setParcelPolygon(topoPolygon);
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0B1220]">
       <main className="pt-8 pb-10 px-4 md:px-8 max-w-6xl mx-auto">
@@ -247,7 +277,11 @@ const TerrainDetailPage = () => {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <Field label="Numéro de titre" value={topo?.num_titre} />
-            <Field label="Numéro de parcelle" value={topo?.num_parcelle || "—"} />
+            <Field
+              label="Numéro de parcelle"
+              value={topo?.num_parcelle || "—"}
+              onClick={topo?.num_parcelle ? showParcelBoundary : undefined}
+            />
             <Field label="Indice" value={topo?.indice} />
             <Field label="Superficie" value={formatArea(topo?.superficie ?? null)} />
             <Field label="Identifiant topo" value={terrain.id_topo} />
@@ -268,9 +302,17 @@ const TerrainDetailPage = () => {
               value={displayedPolygon}
               referencePoint={topoPoint}
               readOnly
+              readOnlyPolygon={parcelPolygon ?? undefined}
               height="240px"
-              label={topo?.num_titre || topo?.num_parcelle || `Topo n°${terrain.id_topo}`}
+              label={
+                parcelPolygon
+                  ? `Limite parcelle ${topo?.num_parcelle ?? ""}`.trim()
+                  : topo?.num_titre || topo?.num_parcelle || `Topo n°${terrain.id_topo}`
+              }
             />
+            {parcelMessage && (
+              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{parcelMessage}</p>
+            )}
             <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
               {polygonDescription}
             </p>

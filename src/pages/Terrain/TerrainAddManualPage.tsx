@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, FileText, Lock, Upload } from "lucide-react";
 import { toast } from "react-toastify";
@@ -15,6 +15,11 @@ import { topoService, type TopoData } from "../../services/api/topoService";
 import { authService } from "../../services/api/authService";
 import { notificationService } from "../../services/api/notificationService";
 import {
+  fetchBoundaryGeometry,
+  type BoundaryFeature,
+  type BoundaryLevel,
+} from "../../services/layer/boundaries";
+import {
   buildConfirmationEmail,
   getTerrainReference,
 } from "../../utils/terrainNotifications";
@@ -28,6 +33,20 @@ type DocFile = {
 type SelectOption = { id: string; name: string };
 
 const DEFAULT_ID_DOMAINE = "1";
+
+const BOUNDARY_LABELS: Record<BoundaryLevel, string> = {
+  region: "Région",
+  district: "District",
+  commune: "Commune",
+  fokontany: "Fokontany",
+};
+
+const BOUNDARY_MAX_ZOOM: Record<BoundaryLevel, number> = {
+  region: 10,
+  district: 12,
+  commune: 14,
+  fokontany: 17,
+};
 
 const TERRAIN_DOCUMENTS: Array<{ type: string; obligation: string }> = [
   { type: "Plan de situation du terrain", obligation: "Obligatoire" },
@@ -142,6 +161,9 @@ const TerrainAddManualPage = () => {
   const [topoSurface, setTopoSurface] = useState<number | null>(null);
   const [topoGeometryApprox, setTopoGeometryApprox] = useState(false);
   const [readOnlyPolygon, setReadOnlyPolygon] = useState<LatLngPoint[]>([]);
+  const [boundary, setBoundary] = useState<BoundaryFeature | null>(null);
+  const [boundaryLoading, setBoundaryLoading] = useState(false);
+  const [boundaryMissing, setBoundaryMissing] = useState(false);
   const manualEditRef = useRef(false);
 
   useEffect(() => {
@@ -245,6 +267,72 @@ const TerrainAddManualPage = () => {
     };
     void loadFokontanys();
   }, [communeId]);
+
+  const activeBoundarySelection = useMemo(() => {
+    if (fokontanyId) {
+      const selected = fokontanys.find((f) => f.id === fokontanyId);
+      return selected ? { level: "fokontany" as const, id: fokontanyId, name: selected.name } : null;
+    }
+    if (communeId) {
+      const selected = communes.find((c) => c.id === communeId);
+      return selected ? { level: "commune" as const, id: communeId, name: selected.name } : null;
+    }
+    if (districtId) {
+      const selected = districts.find((d) => d.id === districtId);
+      return selected ? { level: "district" as const, id: districtId, name: selected.name } : null;
+    }
+    if (regionId) {
+      const selected = regions.find((r) => r.id === regionId);
+      return selected ? { level: "region" as const, id: regionId, name: selected.name } : null;
+    }
+    return null;
+  }, [
+    regionId,
+    districtId,
+    communeId,
+    fokontanyId,
+    regions,
+    districts,
+    communes,
+    fokontanys,
+  ]);
+
+  const boundaryLevel = activeBoundarySelection?.level;
+  const boundaryId = activeBoundarySelection?.id;
+  const boundaryName = activeBoundarySelection?.name;
+
+  useEffect(() => {
+    if (!boundaryLevel || !boundaryId) {
+      setBoundary(null);
+      setBoundaryLoading(false);
+      setBoundaryMissing(false);
+      return;
+    }
+
+    let cancelled = false;
+    setBoundaryLoading(true);
+    setBoundaryMissing(false);
+
+    fetchBoundaryGeometry(boundaryLevel, boundaryId)
+      .then((feature) => {
+        if (cancelled) return;
+        setBoundary(feature);
+        setBoundaryMissing(!feature);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("[terrainBoundary] Chargement des limites impossible:", error);
+        setBoundary(null);
+        setBoundaryMissing(true);
+      })
+      .finally(() => {
+        if (!cancelled) setBoundaryLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [boundaryLevel, boundaryId]);
 
   useEffect(() => {
     manualEditRef.current = false;
@@ -720,8 +808,25 @@ const TerrainAddManualPage = () => {
                   setSurface(String(Math.round(areaM2)));
                 }
               }}
+              boundaryFeature={boundary}
+              boundaryLabel={
+                boundary
+                  ? `${BOUNDARY_LABELS[boundary.properties.level]} ${boundaryName ?? ""}`.trim()
+                  : undefined
+              }
+              boundaryMaxZoom={boundary ? BOUNDARY_MAX_ZOOM[boundary.properties.level] : 17}
               height="360px"
             />
+            {boundaryLoading && (
+              <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+                Recherche des limites géographiques…
+              </p>
+            )}
+            {boundaryMissing && !boundaryLoading && (
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                Aucune donnée géographique disponible pour ce territoire.
+              </p>
+            )}
             {readOnlyPolygon.length >= 3 && topoGeometryApprox && (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 Périmètre du topo tracé approximativement à partir de sa superficie et

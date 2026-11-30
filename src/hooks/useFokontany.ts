@@ -1,9 +1,10 @@
-// src/hooks/useFokontany.ts
 import { useEffect, useState } from "react";
 import { territoireService } from "../services/api/territoireService";
 
+export type FokontanyOption = { id: string; name: string };
+
 export const useFokontany = () => {
-  const [fokontanyNames, setFokontanyNames] = useState<string[]>([]);
+  const [fokontanys, setFokontanys] = useState<FokontanyOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -13,17 +14,19 @@ export const useFokontany = () => {
       setIsLoading(true);
 
       try {
-        const fokotanys = await territoireService.getAllFokotanys();
-        if (!cancelled) {
-          setFokontanyNames(
-            fokotanys
-              .map((fokotany: any) => fokotany.name || fokotany.nom)
-              .filter((name: string | undefined): name is string => Boolean(name))
-          );
+        const data = await territoireService.getAllFokotanys();
+        if (cancelled) return;
+
+        const byId = new Map<string, FokontanyOption>();
+        for (const item of data) {
+          const id = String(item.formatted_id || item.fokotany_id || item.id || "");
+          const name = String(item.name || item.nom || "");
+          if (id && name && !byId.has(id)) byId.set(id, { id, name });
         }
+        setFokontanys([...byId.values()]);
       } catch (error) {
         console.error("Erreur chargement des fokotanys:", error);
-        if (!cancelled) setFokontanyNames([]);
+        if (!cancelled) setFokontanys([]);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -36,5 +39,9 @@ export const useFokontany = () => {
     };
   }, []);
 
-  return { fokontanyNames, isLoading };
+  return {
+    fokontanys,
+    fokontanyNames: fokontanys.map((fokontany) => fokontany.name),
+    isLoading,
+  };
 };
