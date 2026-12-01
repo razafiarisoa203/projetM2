@@ -4,8 +4,8 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin, Navigation } from "lucide-react";
 
-// WFS
-import { fetchFokontanyByName } from "../../services/layer/wfs";
+// Géométries administratives (gateway)
+import { fetchBoundaryGeometry } from "../../services/layer/boundaries";
 import { useFokontany } from "../../hooks/useFokontany";
 import { getBoundsFromGeoJSON } from "../../utils/mapUtils";
 import { topographieService, TopoData } from "../../services/api/topographieService";
@@ -17,10 +17,12 @@ export default function Carte() {
   const mapRef = useRef<L.Map | null>(null);
   const fokontanyLayerRef = useRef<L.GeoJSON | null>(null);
   const topoMarkerRef = useRef<L.Marker | null>(null);
+  const boundaryRequestRef = useRef(0);
 
   const [selectedFokontany, setSelectedFokontany] = useState("");
   const [topos, setTopos] = useState<TopoData[]>([]);
   const [isZooming, setIsZooming] = useState(false);
+  const [boundaryError, setBoundaryError] = useState(false);
 
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
@@ -29,7 +31,7 @@ export default function Carte() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<{ lat: number; lng: number } | null>(null);
 
-  const { fokontanyNames, isLoading } = useFokontany();
+  const { fokontanys, isLoading } = useFokontany();
 
   useEffect(() => {
     let cancelled = false;
@@ -99,22 +101,30 @@ export default function Carte() {
   /* ===============================
      ZOOM FOKONTANY
   ================================ */
-  const handleFokontanySelect = async (nom: string) => {
-    if (!nom || !mapRef.current) return;
+  const handleFokontanySelect = async (id: string) => {
+    if (!mapRef.current) return;
+
+    setSelectedFokontany(id);
+    setBoundaryError(false);
+
+    if (fokontanyLayerRef.current) {
+      mapRef.current.removeLayer(fokontanyLayerRef.current);
+      fokontanyLayerRef.current = null;
+    }
+
+    if (!id) return;
 
     setIsZooming(true);
-    setSelectedFokontany(nom);
-
+    const requestId = ++boundaryRequestRef.current;
     try {
-      // Supprimer l'ancienne couche colorée
-      if (fokontanyLayerRef.current) {
-        mapRef.current.removeLayer(fokontanyLayerRef.current);
-        fokontanyLayerRef.current = null;
+      const feature = await fetchBoundaryGeometry("fokontany", id);
+      if (requestId !== boundaryRequestRef.current) return;
+      if (!feature) {
+        setBoundaryError(true);
+        return;
       }
 
-      const feature = await fetchFokontanyByName(nom);
       const bounds = getBoundsFromGeoJSON(feature);
-
       if (bounds) {
         mapRef.current.fitBounds(bounds, {
           padding: [20, 20],
@@ -122,19 +132,17 @@ export default function Carte() {
         });
       }
 
-      // Ajouter la couche colorée
-      if (feature) {
-        fokontanyLayerRef.current = L.geoJSON(feature, {
-          style: {
-            fillColor: '#fbbf24',
-            fillOpacity: 0.4,
-            color: '#f59e0b',
-            weight: 3
-          }
-        }).addTo(mapRef.current);
-      }
+      fokontanyLayerRef.current = L.geoJSON(feature, {
+        style: {
+          fillColor: '#fbbf24',
+          fillOpacity: 0.4,
+          color: '#f59e0b',
+          weight: 3
+        }
+      }).addTo(mapRef.current);
     } catch (err) {
       console.error("Erreur Fokontany:", err);
+      setBoundaryError(true);
     } finally {
       setTimeout(() => setIsZooming(false), 500);
     }
@@ -178,12 +186,17 @@ export default function Carte() {
               <option value="">
                 {isLoading ? "Chargement des fokontanys..." : "-- Choisir --"}
               </option>
-              {fokontanyNames.map((f, i) => (
-                <option key={`${f}-${i}`} value={f}>
-                  {f}
+              {fokontanys.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
                 </option>
               ))}
             </select>
+            {boundaryError && (
+              <p className="text-xs text-red-600">
+                Aucune limite géographique disponible pour ce fokontany.
+              </p>
+            )}
           </div>
 
           {/* Latitude */}

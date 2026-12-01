@@ -26,6 +26,12 @@ type PolygonDrawMapProps = {
   readOnlyPolygon?: LatLngPoint[];
   /** Position ponctuelle de référence (ex. coordonnées du topo) */
   referencePoint?: LatLngPoint;
+  /** Limite administrative à mettre en évidence */
+  boundaryFeature?: unknown;
+  /** Libellé de la limite affiché sur la carte */
+  boundaryLabel?: string;
+  /** Zoom maximum lors du cadrage sur la limite */
+  boundaryMaxZoom?: number;
 };
 
 /** Surface approximative d'un polygone en m² (projection équirectangulaire locale). */
@@ -71,6 +77,9 @@ export default function PolygonDrawMap({
   readOnly = false,
   readOnlyPolygon,
   referencePoint,
+  boundaryFeature,
+  boundaryLabel,
+  boundaryMaxZoom = 17,
 }: PolygonDrawMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -78,13 +87,20 @@ export default function PolygonDrawMap({
   const drawControlRef = useRef<L.Control.Draw | null>(null);
   const readOnlyLayerRef = useRef<L.Polygon | null>(null);
   const referenceMarkerRef = useRef<L.CircleMarker | null>(null);
+  const boundaryLayerRef = useRef<L.GeoJSON | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [vertexCount, setVertexCount] = useState(value?.length ?? 0);
   const [drawing, setDrawing] = useState(false);
+  const drawingRef = useRef(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const referenceLat = referencePoint?.lat;
   const referenceLng = referencePoint?.lng;
+
+  const setDrawingState = (next: boolean) => {
+    drawingRef.current = next;
+    setDrawing(next);
+  };
 
   const emit = (points: LatLngPoint[]) => {
     setVertexCount(points.length);
@@ -171,7 +187,7 @@ export default function PolygonDrawMap({
         drawnItems.addLayer(event.layer);
         const points = pointsFromLayer(event.layer);
         emit(points);
-        setDrawing(false);
+        setDrawingState(false);
       });
 
       map.on(L.Draw.Event.EDITED, (e: L.LeafletEvent) => {
@@ -187,8 +203,8 @@ export default function PolygonDrawMap({
         emit([]);
       });
 
-      map.on(L.Draw.Event.DRAWSTART, () => setDrawing(true));
-      map.on(L.Draw.Event.DRAWSTOP, () => setDrawing(false));
+      map.on(L.Draw.Event.DRAWSTART, () => setDrawingState(true));
+      map.on(L.Draw.Event.DRAWSTOP, () => setDrawingState(false));
     }
 
     mapRef.current = map;
@@ -251,6 +267,46 @@ export default function PolygonDrawMap({
     const map = mapRef.current;
     if (!map) return;
 
+    boundaryLayerRef.current?.removeFrom(map);
+    boundaryLayerRef.current = null;
+    if (!boundaryFeature) return;
+
+    try {
+      const layer = L.geoJSON(boundaryFeature as Parameters<typeof L.geoJSON>[0], {
+        style: () => ({
+          color: "#f59e0b",
+          weight: 3,
+          opacity: 0.95,
+          fillColor: "#fbbf24",
+          fillOpacity: 0.12,
+          dashArray: "7 5",
+        }),
+        interactive: false,
+      }).addTo(map);
+      boundaryLayerRef.current = layer;
+      layer.bringToBack();
+
+      const bounds = layer.getBounds();
+      if (bounds.isValid() && !drawingRef.current) {
+        map.fitBounds(bounds, {
+          padding: [28, 28],
+          maxZoom: boundaryMaxZoom,
+        });
+      }
+    } catch (error) {
+      console.error("Impossible d'afficher la limite administrative:", error);
+    }
+
+    return () => {
+      boundaryLayerRef.current?.removeFrom(map);
+      boundaryLayerRef.current = null;
+    };
+  }, [boundaryFeature, boundaryMaxZoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
     referenceMarkerRef.current?.removeFrom(map);
     referenceMarkerRef.current = null;
     if (referenceLat === undefined || referenceLng === undefined) return;
@@ -299,7 +355,7 @@ export default function PolygonDrawMap({
       },
     });
     drawer.enable();
-    setDrawing(true);
+    setDrawingState(true);
   };
 
   const handleImportFile = async (file: File | null) => {
@@ -417,6 +473,11 @@ export default function PolygonDrawMap({
           <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/90 dark:bg-gray-900/80 text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 z-[1000]">
             <MapIcon className="w-3.5 h-3.5" />
             {label}
+          </div>
+        )}
+        {boundaryLabel && (
+          <div className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/90 dark:bg-gray-900/80 text-xs text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 z-[1000]">
+            Limites : {boundaryLabel}
           </div>
         )}
       </div>

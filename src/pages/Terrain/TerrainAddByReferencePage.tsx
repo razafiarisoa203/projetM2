@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, KeyRound, Search } from "lucide-react";
 import { toast } from "react-toastify";
-import PolygonDrawMap from "../../components/Terrain/PolygonDrawMap";
+import PolygonDrawMap, {
+  type LatLngPoint,
+} from "../../components/Terrain/PolygonDrawMap";
 import {
   terrainService,
   type TerrainRecord,
@@ -12,15 +14,27 @@ import { topoService, type TopoData } from "../../services/api/topoService";
 const Field = ({
   label,
   value,
+  onClick,
 }: {
   label: string;
   value?: string | number | null;
+  onClick?: () => void;
 }) => (
   <div>
     <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{label}</p>
-    <p className="text-sm font-medium text-gray-900 dark:text-white">
-      {value ?? "—"}
-    </p>
+    {onClick ? (
+      <button
+        type="button"
+        onClick={onClick}
+        className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+      >
+        {value ?? "—"}
+      </button>
+    ) : (
+      <p className="text-sm font-medium text-gray-900 dark:text-white">
+        {value ?? "—"}
+      </p>
+    )}
   </div>
 );
 
@@ -55,6 +69,8 @@ const TerrainAddByReferencePage = () => {
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<TerrainRecord | null>(null);
   const [topo, setTopo] = useState<TopoData | null>(null);
+  const [parcelPolygon, setParcelPolygon] = useState<LatLngPoint[] | null>(null);
+  const [parcelMessage, setParcelMessage] = useState("");
   const [error, setError] = useState("");
 
   const handleFetch = async () => {
@@ -70,6 +86,8 @@ const TerrainAddByReferencePage = () => {
     setError("");
     setPreview(null);
     setTopo(null);
+    setParcelPolygon(null);
+    setParcelMessage("");
     try {
       let record: TerrainRecord | null = null;
       record = await terrainService.getTerrainById(value);
@@ -120,6 +138,19 @@ const TerrainAddByReferencePage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const showParcelBoundary = () => {
+    const geometry = topo?.geometry;
+    if (!geometry || geometry.length < 3 || topo?.geometryApprox) {
+      setParcelPolygon(null);
+      setParcelMessage(
+        "Aucune limite géographique disponible pour cette parcelle dans le service topographie."
+      );
+      return;
+    }
+    setParcelMessage("");
+    setParcelPolygon(geometry);
   };
 
   return (
@@ -246,7 +277,11 @@ const TerrainAddByReferencePage = () => {
 
             <SectionCard step={2} title="Données topographiques">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <Field label="Numéro de parcelle" value={topo?.num_parcelle || "—"} />
+                <Field
+                  label="Numéro de parcelle"
+                  value={topo?.num_parcelle || "—"}
+                  onClick={topo?.num_parcelle ? showParcelBoundary : undefined}
+                />
                 <Field label="Titre du topo" value={topo?.titre || "—"} />
                 <Field label="Superficie" value={formatArea(topo?.superficie ?? null)} />
                 <Field label="Identifiant topo" value={preview.id_topo} />
@@ -260,8 +295,13 @@ const TerrainAddByReferencePage = () => {
                   <PolygonDrawMap
                     value={topo.geometry}
                     readOnly
+                    readOnlyPolygon={parcelPolygon ?? undefined}
                     height="240px"
-                    label={topo.num_parcelle || `Topo n°${preview.id_topo}`}
+                    label={
+                      parcelPolygon
+                        ? `Limite parcelle ${topo.num_parcelle ?? ""}`.trim()
+                        : topo.num_parcelle || `Topo n°${preview.id_topo}`
+                    }
                   />
                   <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                     {topo?.geometryApprox
@@ -273,6 +313,9 @@ const TerrainAddByReferencePage = () => {
                 <p className="mt-5 text-sm text-gray-500 dark:text-gray-400">
                   Aucun périmètre de polygone n&apos;est disponible pour ce topo.
                 </p>
+              )}
+              {parcelMessage && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">{parcelMessage}</p>
               )}
             </SectionCard>
           </>
