@@ -5,9 +5,9 @@ import "leaflet/dist/leaflet.css";
 import { MapPin, Navigation } from "lucide-react";
 
 // Géométries administratives (gateway)
-import { fetchBoundaryGeometry } from "../../services/layer/boundaries";
+import { fetchBoundaryGeometry, type BoundaryFeature } from "../../services/layer/boundaries";
 import { useFokontany } from "../../hooks/useFokontany";
-import { getBoundsFromGeoJSON } from "../../utils/mapUtils";
+import { getBoundsFromGeoJSON, isPointInsideBoundary } from "../../utils/mapUtils";
 import { topographieService, TopoData } from "../../services/api/topographieService";
 
 // MODAL
@@ -18,11 +18,13 @@ export default function Carte() {
   const fokontanyLayerRef = useRef<L.GeoJSON | null>(null);
   const topoMarkerRef = useRef<L.Marker | null>(null);
   const boundaryRequestRef = useRef(0);
+  const selectedBoundaryRef = useRef<BoundaryFeature | null>(null);
 
   const [selectedFokontany, setSelectedFokontany] = useState("");
   const [topos, setTopos] = useState<TopoData[]>([]);
   const [isZooming, setIsZooming] = useState(false);
   const [boundaryError, setBoundaryError] = useState(false);
+  const [selectionError, setSelectionError] = useState("");
 
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
@@ -84,6 +86,18 @@ export default function Carte() {
         lat: e.latlng.lat,
         lng: e.latlng.lng,
       };
+
+      if (
+        selectedBoundaryRef.current &&
+        !isPointInsideBoundary(point, selectedBoundaryRef.current)
+      ) {
+        setSelectionError(
+          "La sélection est refusée : le point est en dehors du fokontany sélectionné."
+        );
+        return;
+      }
+
+      setSelectionError("");
       setLat(e.latlng.lat.toFixed(6));
       setLon(e.latlng.lng.toFixed(6));
       setSelectedPoint(point);
@@ -106,6 +120,8 @@ export default function Carte() {
 
     setSelectedFokontany(id);
     setBoundaryError(false);
+    setSelectionError("");
+    selectedBoundaryRef.current = null;
 
     if (fokontanyLayerRef.current) {
       mapRef.current.removeLayer(fokontanyLayerRef.current);
@@ -124,6 +140,7 @@ export default function Carte() {
         return;
       }
 
+      selectedBoundaryRef.current = feature;
       const bounds = getBoundsFromGeoJSON(feature);
       if (bounds) {
         mapRef.current.fitBounds(bounds, {
@@ -134,11 +151,12 @@ export default function Carte() {
 
       fokontanyLayerRef.current = L.geoJSON(feature, {
         style: {
-          fillColor: '#fbbf24',
+          fillColor: "#fbbf24",
           fillOpacity: 0.4,
-          color: '#f59e0b',
-          weight: 3
-        }
+          color: "#f59e0b",
+          weight: 3,
+        },
+        interactive: false,
       }).addTo(mapRef.current);
     } catch (err) {
       console.error("Erreur Fokontany:", err);
@@ -160,6 +178,17 @@ export default function Carte() {
       lng: parseFloat(lon),
     };
 
+    if (
+      selectedBoundaryRef.current &&
+      !isPointInsideBoundary(point, selectedBoundaryRef.current)
+    ) {
+      setSelectionError(
+        "Les coordonnées saisies sont en dehors du fokontany sélectionné."
+      );
+      return;
+    }
+
+    setSelectionError("");
     mapRef.current.setView(point, 18);
     setSelectedPoint(point);
     setModalOpen(true);
@@ -196,6 +225,9 @@ export default function Carte() {
               <p className="text-xs text-red-600">
                 Aucune limite géographique disponible pour ce fokontany.
               </p>
+            )}
+            {selectionError && (
+              <p className="text-xs text-red-600">{selectionError}</p>
             )}
           </div>
 
