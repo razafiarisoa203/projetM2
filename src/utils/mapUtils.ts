@@ -2,6 +2,14 @@ import L from "leaflet";
 
 export type LatLngPoint = { lat: number; lng: number };
 
+const WORLD_RING: [number, number][] = [
+  [-180, -90],
+  [180, -90],
+  [180, 90],
+  [-180, 90],
+  [-180, -90],
+];
+
 type GeoJsonGeometry = {
   type?: string;
   coordinates?: unknown;
@@ -161,4 +169,58 @@ export const arePointsInsideBoundary = (
 ): boolean => {
   if (!Array.isArray(points) || points.length === 0) return false;
   return points.every((point) => isPointInsideBoundary(point, boundary));
+};
+
+const collectPolygonRings = (geometry?: GeoJsonGeometry | null): Position[][][] => {
+  if (!geometry || typeof geometry.type !== "string") return [];
+  if (geometry.type === "Polygon" && Array.isArray(geometry.coordinates)) {
+    return [geometry.coordinates as Position[][]];
+  }
+  if (geometry.type === "MultiPolygon" && Array.isArray(geometry.coordinates)) {
+    return geometry.coordinates as Position[][][];
+  }
+  if (geometry.type === "GeometryCollection" && Array.isArray(geometry.geometries)) {
+    return geometry.geometries.flatMap((child) => collectPolygonRings(child));
+  }
+  return [];
+};
+
+/** Crée un masque "monde moins territoire" pour flouter/assombrir l'extérieur. */
+export const getBoundaryMaskGeoJSON = (
+  boundary: unknown
+): GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon> | null => {
+  if (!boundary || typeof boundary !== "object") return null;
+  const source = boundary as GeoJsonFeature & {
+    type?: string;
+    features?: GeoJsonFeature[];
+    geometry?: GeoJsonGeometry | null;
+  };
+
+  const geometries =
+    source.type === "FeatureCollection" && Array.isArray(source.features)
+      ? source.features.map((f) => f.geometry)
+      : source.type === "Feature"
+        ? [source.geometry]
+        : [source as GeoJsonGeometry];
+
+  const holes: Position[][] = [];
+  geometries.forEach((geometry) => {
+    collectPolygonRings(geometry).forEach((polygon) => {
+      const outerRing = polygon[0];
+      if (Array.isArray(outerRing) && outerRing.length >= 3) {
+        holes.push(outerRing as Position[]);
+      }
+    });
+  });
+
+  if (holes.length === 0) return null;
+
+  return {
+    type: "Feature",
+    properties: { mask: true },
+    geometry: {
+      type: "Polygon",
+      coordinates: [WORLD_RING, ...holes],
+    },
+  };
 };
