@@ -4,8 +4,9 @@ import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
 import "leaflet-draw";
 import { Eraser, Map as MapIcon, Upload } from "lucide-react";
+import { arePointsInsideBoundary, isPointInsideBoundary, type LatLngPoint } from "../../utils/mapUtils";
 
-export type LatLngPoint = { lat: number; lng: number };
+export type { LatLngPoint };
 
 type PolygonDrawMapProps = {
   /** Points du polygone (fermé ou non) */
@@ -32,6 +33,8 @@ type PolygonDrawMapProps = {
   boundaryLabel?: string;
   /** Zoom maximum lors du cadrage sur la limite */
   boundaryMaxZoom?: number;
+  /** Appelé quand une action carte est refusée car hors du territoire sélectionné */
+  onOutsideBoundary?: (message: string) => void;
 };
 
 /** Surface approximative d'un polygone en m² (projection équirectangulaire locale). */
@@ -80,6 +83,7 @@ export default function PolygonDrawMap({
   boundaryFeature,
   boundaryLabel,
   boundaryMaxZoom = 17,
+  onOutsideBoundary,
 }: PolygonDrawMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -94,6 +98,10 @@ export default function PolygonDrawMap({
   const drawingRef = useRef(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onOutsideBoundaryRef = useRef(onOutsideBoundary);
+  onOutsideBoundaryRef.current = onOutsideBoundary;
+  const boundaryFeatureRef = useRef(boundaryFeature);
+  boundaryFeatureRef.current = boundaryFeature;
   const referenceLat = referencePoint?.lat;
   const referenceLng = referencePoint?.lng;
 
@@ -111,6 +119,16 @@ export default function PolygonDrawMap({
   const clearLayers = () => {
     drawnItemsRef.current?.clearLayers();
     emit([]);
+  };
+
+  const rejectOutsideBoundary = (message: string) => {
+    onOutsideBoundaryRef.current?.(message);
+  };
+
+  const isInsideSelectedBoundary = (point: LatLngPoint): boolean => {
+    const boundary = boundaryFeatureRef.current;
+    if (!boundary) return true;
+    return isPointInsideBoundary(point, boundary);
   };
 
   const setPolygonFromPoints = (points: LatLngPoint[]) => {
@@ -183,9 +201,16 @@ export default function PolygonDrawMap({
 
       map.on(L.Draw.Event.CREATED, (e: L.LeafletEvent) => {
         const event = e as L.DrawEvents.Created;
+        const points = pointsFromLayer(event.layer);
+        if (boundaryFeatureRef.current && !arePointsInsideBoundary(points, boundaryFeatureRef.current)) {
+          rejectOutsideBoundary(
+            "Le polygone doit être entièrement situé à l'intérieur du territoire administratif sélectionné."
+          );
+          setDrawingState(false);
+          return;
+        }
         drawnItems.clearLayers();
         drawnItems.addLayer(event.layer);
-        const points = pointsFromLayer(event.layer);
         emit(points);
         setDrawingState(false);
       });
@@ -196,6 +221,15 @@ export default function PolygonDrawMap({
         event.layers.eachLayer((layer) => {
           points = pointsFromLayer(layer);
         });
+        if (boundaryFeatureRef.current && !arePointsInsideBoundary(points, boundaryFeatureRef.current)) {
+          rejectOutsideBoundary(
+            "La modification est refusée : le polygone doit rester à l'intérieur du territoire administratif sélectionné."
+          );
+          if (value && value.length >= 3) {
+            setPolygonFromPoints(value);
+          }
+          return;
+        }
         emit(points);
       });
 
@@ -205,6 +239,29 @@ export default function PolygonDrawMap({
 
       map.on(L.Draw.Event.DRAWSTART, () => setDrawingState(true));
       map.on(L.Draw.Event.DRAWSTOP, () => setDrawingState(false));
+      map.on("draw:drawvertex", (e: L.LeafletEvent) => {
+        const event = e as L.DrawEvents.DrawVertex;
+        const layers = event.layers?.getLayers?.() ?? [];
+        const last = layers[layers.length - 1] as L.Marker | undefined;
+        const latlng = last?.getLatLng?.();
+        if (!latlng) return;
+        const point = { lat: latlng.lat, lng: latlng.lng };
+        if (!isInsideSelectedBoundary(point)) {
+          last?.remove?.();
+          rejectOutsideBoundary(
+            "Ce sommet est en dehors du territoire administratif sélectionné. Veuillez choisir un point à l'intérieur."
+          );
+        }
+      });
+      map.on("click", (e: L.LeafletMouseEvent) => {
+        if (!boundaryFeatureRef.current || drawingRef.current) return;
+        const point = { lat: e.latlng.lat, lng: e.latlng.lng };
+        if (!isInsideSelectedBoundary(point)) {
+          rejectOutsideBoundary(
+            "Le point sélectionné est en dehors du territoire administratif sélectionné."
+          );
+        }
+      });
     }
 
     mapRef.current = map;
@@ -409,6 +466,12 @@ export default function PolygonDrawMap({
       }
 
       if (points.length < 3) throw new Error("Polygone trop petit");
+      if (boundaryFeatureRef.current && !arePointsInsideBoundary(points, boundaryFeatureRef.current)) {
+        rejectOutsideBoundary(
+          "Le polygone importé est en dehors du territoire administratif sélectionné."
+        );
+        return;
+      }
       setPolygonFromPoints(points);
     } catch (err) {
       console.error(err);

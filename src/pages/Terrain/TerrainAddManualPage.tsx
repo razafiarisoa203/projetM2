@@ -6,6 +6,7 @@ import PolygonDrawMap, {
   computePolygonAreaM2,
   type LatLngPoint,
 } from "../../components/Terrain/PolygonDrawMap";
+import { arePointsInsideBoundary } from "../../utils/mapUtils";
 import { regionService } from "../../services/api/regionService";
 import { districtService } from "../../services/api/districtService";
 import { communeService } from "../../services/api/communeService";
@@ -138,6 +139,8 @@ const TerrainAddManualPage = () => {
   );
   const [polygonPoints, setPolygonPoints] = useState<LatLngPoint[]>([]);
   const [polygonArea, setPolygonArea] = useState(0);
+  const polygonPointsRef = useRef<LatLngPoint[]>([]);
+  polygonPointsRef.current = polygonPoints;
 
   const [regions, setRegions] = useState<SelectOption[]>([]);
   const [districts, setDistricts] = useState<SelectOption[]>([]);
@@ -309,6 +312,16 @@ const TerrainAddManualPage = () => {
       return;
     }
 
+    const currentPolygon = polygonPointsRef.current;
+    if (currentPolygon.length >= 3) {
+      setPolygonPoints([]);
+      setPolygonArea(0);
+      setSurface("");
+      setTopoSurface(null);
+      setReadOnlyPolygon([]);
+      setTopoGeometryApprox(false);
+    }
+
     let cancelled = false;
     setBoundaryLoading(true);
     setBoundaryMissing(false);
@@ -413,6 +426,13 @@ const TerrainAddManualPage = () => {
     }
     if (!regionId || !districtId || !communeId || !fokontanyId) {
       const message = "Veuillez sélectionner la région, le district, la commune et le fokontany.";
+      setSubmitError(message);
+      toast.error(message);
+      return;
+    }
+    if (boundary && !arePointsInsideBoundary(polygonPoints, boundary)) {
+      const message =
+        "Le terrain sélectionné est en dehors du territoire administratif choisi. Veuillez corriger le polygone.";
       setSubmitError(message);
       toast.error(message);
       return;
@@ -815,6 +835,10 @@ const TerrainAddManualPage = () => {
                   : undefined
               }
               boundaryMaxZoom={boundary ? BOUNDARY_MAX_ZOOM[boundary.properties.level] : 17}
+              onOutsideBoundary={(message) => {
+                setSubmitError(message);
+                toast.error(message);
+              }}
               height="360px"
             />
             {boundaryLoading && (
