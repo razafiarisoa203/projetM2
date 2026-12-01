@@ -7,7 +7,7 @@ import { MapPin, Navigation } from "lucide-react";
 // Géométries administratives (gateway)
 import { fetchBoundaryGeometry, type BoundaryFeature } from "../../services/layer/boundaries";
 import { useFokontany } from "../../hooks/useFokontany";
-import { getBoundsFromGeoJSON, isPointInsideBoundary } from "../../utils/mapUtils";
+import { getBoundaryMaskGeoJSON, getBoundsFromGeoJSON, isPointInsideBoundary } from "../../utils/mapUtils";
 import { topographieService, TopoData } from "../../services/api/topographieService";
 
 // MODAL
@@ -16,6 +16,7 @@ import ZoneInfoModal from "../cartographie/zoningInfo";
 export default function Carte() {
   const mapRef = useRef<L.Map | null>(null);
   const fokontanyLayerRef = useRef<L.GeoJSON | null>(null);
+  const fokontanyMaskRef = useRef<L.GeoJSON | null>(null);
   const topoMarkerRef = useRef<L.Marker | null>(null);
   const boundaryRequestRef = useRef(0);
   const selectedBoundaryRef = useRef<BoundaryFeature | null>(null);
@@ -127,6 +128,10 @@ export default function Carte() {
       mapRef.current.removeLayer(fokontanyLayerRef.current);
       fokontanyLayerRef.current = null;
     }
+    if (fokontanyMaskRef.current) {
+      mapRef.current.removeLayer(fokontanyMaskRef.current);
+      fokontanyMaskRef.current = null;
+    }
 
     if (!id) return;
 
@@ -149,15 +154,30 @@ export default function Carte() {
         });
       }
 
+      const mask = getBoundaryMaskGeoJSON(feature);
+      if (mask) {
+        fokontanyMaskRef.current = L.geoJSON(mask, {
+          style: {
+            stroke: false,
+            fillColor: "#0f172a",
+            fillOpacity: 0.15,
+            className: "territory-outside-mask",
+          },
+          interactive: false,
+        }).addTo(mapRef.current);
+      }
+
       fokontanyLayerRef.current = L.geoJSON(feature, {
         style: {
           fillColor: "#fbbf24",
-          fillOpacity: 0.4,
+          fillOpacity: 0.06,
           color: "#f59e0b",
           weight: 3,
         },
         interactive: false,
       }).addTo(mapRef.current);
+      fokontanyMaskRef.current?.bringToBack();
+      fokontanyLayerRef.current.bringToFront();
     } catch (err) {
       console.error("Erreur Fokontany:", err);
       setBoundaryError(true);

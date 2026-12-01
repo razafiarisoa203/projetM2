@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
 import "leaflet-draw";
 import { Eraser, Map as MapIcon, Upload } from "lucide-react";
-import { arePointsInsideBoundary, isPointInsideBoundary, type LatLngPoint } from "../../utils/mapUtils";
+import { arePointsInsideBoundary, getBoundaryMaskGeoJSON, isPointInsideBoundary, type LatLngPoint } from "../../utils/mapUtils";
 
 export type { LatLngPoint };
 
@@ -92,6 +92,7 @@ export default function PolygonDrawMap({
   const readOnlyLayerRef = useRef<L.Polygon | null>(null);
   const referenceMarkerRef = useRef<L.CircleMarker | null>(null);
   const boundaryLayerRef = useRef<L.GeoJSON | null>(null);
+  const boundaryMaskRef = useRef<L.GeoJSON | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [vertexCount, setVertexCount] = useState(value?.length ?? 0);
   const [drawing, setDrawing] = useState(false);
@@ -326,22 +327,40 @@ export default function PolygonDrawMap({
 
     boundaryLayerRef.current?.removeFrom(map);
     boundaryLayerRef.current = null;
+    boundaryMaskRef.current?.removeFrom(map);
+    boundaryMaskRef.current = null;
     if (!boundaryFeature) return;
 
     try {
+      const mask = getBoundaryMaskGeoJSON(boundaryFeature);
+      if (mask) {
+        const maskLayer = L.geoJSON(mask, {
+          style: () => ({
+            stroke: false,
+            fillColor: "#0f172a",
+            fillOpacity: 0.15,
+            className: "territory-outside-mask",
+          }),
+          interactive: false,
+        }).addTo(map);
+        boundaryMaskRef.current = maskLayer;
+      }
+
       const layer = L.geoJSON(boundaryFeature as Parameters<typeof L.geoJSON>[0], {
         style: () => ({
           color: "#f59e0b",
           weight: 3,
           opacity: 0.95,
           fillColor: "#fbbf24",
-          fillOpacity: 0.12,
+          fillOpacity: 0.06,
           dashArray: "7 5",
         }),
         interactive: false,
       }).addTo(map);
       boundaryLayerRef.current = layer;
-      layer.bringToBack();
+      boundaryMaskRef.current?.bringToBack();
+      layer.bringToFront();
+      drawnItemsRef.current?.bringToFront();
 
       const bounds = layer.getBounds();
       if (bounds.isValid() && !drawingRef.current) {
@@ -357,6 +376,8 @@ export default function PolygonDrawMap({
     return () => {
       boundaryLayerRef.current?.removeFrom(map);
       boundaryLayerRef.current = null;
+      boundaryMaskRef.current?.removeFrom(map);
+      boundaryMaskRef.current = null;
     };
   }, [boundaryFeature, boundaryMaxZoom]);
 

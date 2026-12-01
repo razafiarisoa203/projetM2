@@ -82,3 +82,8 @@ html {
 .react-select__menu {
   @apply z-50;
 }
+
+.territory-outside-mask {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
