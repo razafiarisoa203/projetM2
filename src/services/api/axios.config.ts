@@ -9,6 +9,11 @@ const axiosConfig = axios.create({
 // Add a request interceptor
 axiosConfig.interceptors.request.use(
     (config) => {
+        // [TODO-PROD] En développement local (DEV), les appels /api/* passent par le proxy Vite vers localhost:3001.
+        // En production (npm run build), VITE_API_URL (https://gateway.tsirylab.com) est utilisé automatiquement.
+        if (import.meta.env.DEV && typeof config.url === 'string' && config.url.startsWith('/api/')) {
+            config.baseURL = '';
+        }
         // Prefer the current SSO application token over legacy token storage.
         const token = sessionStorage.getItem('app_jwt') || localStorage.getItem('access_token') || Cookies.get('access_token');
         if (token) {
