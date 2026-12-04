@@ -1,10 +1,14 @@
 // src/pages/AlignmentDetailsPage.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from '../components/Sidebar';
 import HeaderDashboard from '../components/HeaderDashboard';
 import { alignmentService } from '../services/api/alignmentService';
 import { downloadPvAndCroquis } from '../utils/alignement/clientDownload';
+import axiosConfig from '../services/api/axios.config';
+import { DEFAULT_COMMUNE_GRIDS } from '../services/tariffs/defaultCommuneGrids';
+import { evaluateTariffGrid } from '../services/tariffs/engine/evaluator';
+import { PaymentNoticeModal } from '../components/alignements/PaymentNoticeModal';
 import {
   Eye,
   Download,
@@ -31,6 +35,66 @@ const AlignmentDetailsPage = () => {
   const [activeTab, setActiveTab] = useState('general');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [noticeModalOpen, setNoticeModalOpen] = useState(false);
+  const [backendSnapshot, setBackendSnapshot] = useState(null);
+  const [calculationSource, setCalculationSource] = useState<'backend' | 'official_grid'>('official_grid');
+
+  useEffect(() => {
+    if (!alignment) return;
+    let cancelled = false;
+    async function loadCalculation() {
+      try {
+        const res = await axiosConfig.post('/api/tariffs/calculate/', {
+          communeId: alignment.commune_id || '101',
+          serviceCode: 'ALIGNEMENT',
+          preRequestId: String(alignment.id_align || id || ''),
+          inputs: {
+            surfaceTerrain: Number(alignment.terrain?.superficie || 0),
+            longueurLineaire: 0,
+          },
+        });
+        if (!cancelled && res.data?.traces) {
+          setBackendSnapshot(res.data);
+          setCalculationSource('backend');
+        }
+      } catch {
+        if (!cancelled) {
+          setCalculationSource('official_grid');
+        }
+      }
+    }
+    loadCalculation();
+    return () => {
+      cancelled = true;
+    };
+  }, [alignment, id]);
+
+  const officialSnapshot = useMemo(() => {
+    if (backendSnapshot) return backendSnapshot;
+    const grid =
+      DEFAULT_COMMUNE_GRIDS.find(
+        (g) => g.serviceCode === 'ALIGNEMENT' && g.status === 'PUBLISHED'
+      ) || DEFAULT_COMMUNE_GRIDS[0];
+    return evaluateTariffGrid(
+      grid,
+      {
+        dossierId: String(alignment?.id_align || id || 'DOSSIER'),
+        dossierReference: String(alignment?.reference || alignment?.id_align || id || 'DOSSIER'),
+        communeId: alignment?.commune_id || grid?.communeId || '101',
+        communeName: grid?.communeName || 'Commune',
+        serviceCode: 'ALIGNEMENT',
+        measurements: {
+          surfaceTerrain: Number(alignment?.terrain?.superficie || 0),
+          longueurLineaire: 0,
+        },
+        categories: {
+          zoneImplantation: 'Centre-ville',
+          typeAffectation: 'Habitation',
+        },
+      },
+      { ignoreValidityDates: true, calculatedBy: 'Barème communal officiel' }
+    );
+  }, [backendSnapshot, alignment, id]);
 
   // Gestion du responsive (sidebar)
   useEffect(() => {
@@ -518,7 +582,17 @@ const AlignmentDetailsPage = () => {
 
               <div className="flex items-center gap-3">
                 <button
+                  
+                  onClick={() => setNoticeModalOpen(true)}
+                  className="inline-flex items-center px-4 py-2.5 rounded-lg bg-[#269745] hover:bg-[#1e7a38] text-white text-sm font-medium transition-colors"
+                >
+                  <FileText className="w-4 h-4 mr-2" />
+                  Avis de paiement
+                </button>
+                <button
                   onClick={handleDownloadOfficial}
+                  type="button"
+                  onClick={generatePDF}
                   className="inline-flex items-center px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 >
                   <Download className="w-4 h-4 mr-2" />
@@ -764,6 +838,26 @@ const AlignmentDetailsPage = () => {
           </div>
         </main>
       </div>
+
+      {alignment && (
+        <PaymentNoticeModal
+          isOpen={noticeModalOpen}
+          onClose={() => setNoticeModalOpen(false)}
+          snapshot={officialSnapshot}
+          calculationSource={calculationSource}
+          meta={{
+            dossierNumber: String(alignment.reference || alignment.id_align || id || ''),
+            applicantName:
+              [alignment.nom_demandaire, alignment.prenom_mandataire].filter(Boolean).join(' ') ||
+              undefined,
+            applicantEmail: alignment.email || undefined,
+            applicantPhone: alignment.telephone || undefined,
+            applicantAddress: alignment.terrain?.adresse || undefined,
+            parcelReference:
+              alignment.terrain?.num_parcelle || alignment.terrain?.num_titre || undefined,
+          }}
+        />
+      )}
     </div>
   );
 };
