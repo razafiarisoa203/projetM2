@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { jsPDF }                        from "jspdf";
+import { downloadPvAndCroquis } from "../utils/alignement/clientDownload";
 
 /* ====================== CONFIG ====================== */
 
@@ -358,6 +359,23 @@ const AlignmentListPage = () => {
         {config.label}
       </button>
     );
+  };
+
+
+  /**
+   * Télécharge le PV officiel + le croquis (mêmes documents que côté commune).
+   */
+  const handleDownloadOfficial = async (alignment) => {
+    try {
+      if (!alignment) throw new Error("Aucun alignement sélectionné.");
+      await downloadPvAndCroquis(alignment);
+    } catch (err) {
+      console.error("Erreur téléchargement PV/croquis:", err);
+      window.alert(
+        err?.message ||
+          "Impossible de générer le PV et le croquis. Vérifiez les données du dossier."
+      );
+    }
   };
 
   /**
@@ -975,9 +993,9 @@ const AlignmentListPage = () => {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => generatePDF(alignment)}
+                                onClick={() => handleDownloadOfficial(alignment)}
                                 className="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 dark:hover:text-red-400 transition-colors"
-                                title="Télécharger PDF"
+                                title="Télécharger PV + croquis d'alignement"
                               >
                                 <Download className="w-4 h-4" />
                               </button>

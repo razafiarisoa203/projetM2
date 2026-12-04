@@ -4,6 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from '../components/Sidebar';
 import HeaderDashboard from '../components/HeaderDashboard';
 import { alignmentService } from '../services/api/alignmentService';
+import { downloadPvAndCroquis } from '../utils/alignement/clientDownload';
 import axiosConfig from '../services/api/axios.config';
 import { DEFAULT_COMMUNE_GRIDS } from '../services/tariffs/defaultCommuneGrids';
 import { evaluateTariffGrid } from '../services/tariffs/engine/evaluator';
@@ -159,6 +160,25 @@ const AlignmentDetailsPage = () => {
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+
+  /**
+   * Télécharge le PV officiel + le croquis d'alignement.
+   */
+  const handleDownloadOfficial = async () => {
+    try {
+      if (!alignment) {
+        window.alert("Aucune donnée d'alignement disponible.");
+        return;
+      }
+      await downloadPvAndCroquis(alignment);
+    } catch (err) {
+      console.error("Erreur téléchargement PV/croquis:", err);
+      window.alert(
+        err?.message || "Impossible de générer le PV et le croquis."
+      );
+    }
   };
 
   // Fonction pour générer le PDF
@@ -562,7 +582,7 @@ const AlignmentDetailsPage = () => {
 
               <div className="flex items-center gap-3">
                 <button
-                  type="button"
+                  
                   onClick={() => setNoticeModalOpen(true)}
                   className="inline-flex items-center px-4 py-2.5 rounded-lg bg-[#269745] hover:bg-[#1e7a38] text-white text-sm font-medium transition-colors"
                 >
@@ -570,11 +590,13 @@ const AlignmentDetailsPage = () => {
                   Avis de paiement
                 </button>
                 <button
+                  onClick={handleDownloadOfficial}
+                  type="button"
                   onClick={generatePDF}
                   className="inline-flex items-center px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 >
                   <Download className="w-4 h-4 mr-2" />
-                  Télécharger PDF
+                  Télécharger PV + croquis
                 </button>
               </div>
             </div>

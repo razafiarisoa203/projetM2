@@ -242,4 +242,100 @@ export const alignmentService = {
       throw error;
     }
   },
+
+  /**
+   * Charge le dossier complet comme côté commune :
+   * 1) alignment
+   * 2) serviceterrain/terrains/:id
+   * 3) servicetopographie/topos/:id
+   * Retourne un objet prêt pour buildPvData / generateBothAttachments.
+   */
+  getFullDossierForDocuments: async (id) => {
+    const unwrap = (value) => {
+      if (value == null) return value;
+      if (Array.isArray(value)) return value;
+      if (typeof value !== "object") return value;
+      // { data: { ... } } ou { data: { data: {...} } }
+      if (value.data != null && typeof value.data === "object" && !Array.isArray(value.data)) {
+        const inner = value.data;
+        if (inner.data != null && typeof inner.data === "object" && !Array.isArray(inner.data) && (inner.status || inner.message)) {
+          return unwrap(inner);
+        }
+        // Prefer object that looks like an entity (has id fields)
+        return inner;
+      }
+      return value;
+    };
+
+    // 1) Alignement
+    const alignRes = await axiosConfig.get(`/servicealignement/alignment/${id}`);
+    const alignment = unwrap(alignRes?.data) || {};
+
+    // 2) Terrain (même endpoint que la commune)
+    let terrain = {};
+    const terrainId = alignment.id_terrain || alignment.idTerrain || alignment.terrain?.id_terrain;
+    if (terrainId) {
+      try {
+        const terrainRes = await axiosConfig.get(
+          `/serviceterrain/terrains/${encodeURIComponent(String(terrainId))}`
+        );
+        terrain = unwrap(terrainRes?.data) || {};
+      } catch (e) {
+        console.warn("[getFullDossierForDocuments] serviceterrain indisponible, repli servicealignement/terrain:", e?.message || e);
+        try {
+          const fallback = await axiosConfig.get(`/servicealignement/terrain/${encodeURIComponent(String(terrainId))}`);
+          terrain = unwrap(fallback?.data) || {};
+        } catch (e2) {
+          console.warn("[getFullDossierForDocuments] terrain fallback échoué:", e2?.message || e2);
+        }
+      }
+    }
+
+    // 3) Topographie
+    let topo = {};
+    const topoId =
+      terrain.id_topo ||
+      terrain.idTopo ||
+      alignment.id_topo ||
+      alignment.idTopo ||
+      alignment.topographie?.id_topo;
+    if (topoId) {
+      try {
+        const topoRes = await axiosConfig.get(
+          `/servicetopographie/topos/${encodeURIComponent(String(topoId))}`
+        );
+        topo = unwrap(topoRes?.data) || {};
+      } catch (e) {
+        console.warn("[getFullDossierForDocuments] servicetopographie indisponible:", e?.message || e);
+      }
+    }
+
+    // Dossier unifié (compatible buildPvData côté commune)
+    return {
+      ...alignment,
+      terrain,
+      topographie: topo,
+      topo,
+      localisation: {
+        region: terrain.region || alignment.region,
+        district: terrain.district || alignment.district,
+        commune: terrain.commune || alignment.commune,
+        fokontany: terrain.fokontany || terrain.fokotany || alignment.fokotany || alignment.fokontany,
+      },
+      administratif: {
+        reference: alignment.referenceAlignement || alignment.reference,
+        montant: alignment.montant,
+        serviceTechnique: alignment.service_technique,
+        chefServiceTechnique: alignment.chef_service_technique,
+        maire: alignment.maire,
+      },
+      _raw: {
+        ...alignment,
+        terrain,
+        topographie: topo,
+        topo,
+      },
+    };
+  },
+
 };
