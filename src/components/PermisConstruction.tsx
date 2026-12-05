@@ -5,7 +5,6 @@ import { sidebarItems } from './PermisConst/sidebarItemsConfig';
 import { validateField } from './PermisConst/validation';
 import MaterialIcon from './PermisConst/MaterialIcon';
 import PermisSidebar from './PermisConst/PermisSidebar';
-import PermisHeader from './PermisConst/PermisHeader';
 import DynamicPieceManager from './PermisConst/DynamicPieceManager';
 import InputField from './PermisConst/InputField';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -15,7 +14,9 @@ import { useFileUpload } from '../hooks/useFileUpload';
 import { toast } from 'react-toastify';
 import { alignmentService } from '../services/api/alignmentService';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
+import AppSidebar from './Sidebar';
+import HeaderDashboard from './HeaderDashboard';
 import Swal from "sweetalert2";
 
 // === Notifications ===
@@ -39,6 +40,20 @@ const PermisConstruction = () => {
   const [pieces, setPieces] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener('resize', handleResize);
+    handleResize();
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const toggleSidebar = () => {
+    if (isMobile) setIsSidebarOpen((prev) => !prev);
+  };
+
   const [submissionResult, setSubmissionResult] = useState(null);
 
   const {
@@ -446,22 +461,28 @@ const PermisConstruction = () => {
   };
 
   const handleVerifyAlignementExiste = async (referenceAlignement) => {
-    if (!referenceAlignement) return null;
+    const ref = String(referenceAlignement || "").trim();
+    if (!ref) return null;
 
     try {
-      const alignmentData = await alignmentService.getConstructionByReference(referenceAlignement);
-      if (alignmentData && alignmentData.referenceAlignement) {
-        return alignmentData; 
-      } else {
-        toast.error("⚠️ Aucun alignement trouvé pour cette Réference d'alignement.");
-        return null;
+      const alignmentData = await alignmentService.getConstructionByReference(ref);
+      // Accepter toute réponse objet exploitable (référence normalisée côté service)
+      if (alignmentData && typeof alignmentData === "object") {
+        const hasId =
+          alignmentData.id_align != null ||
+          alignmentData.id != null ||
+          alignmentData.referenceAlignement ||
+          alignmentData.reference;
+        if (hasId) return alignmentData;
       }
+      toast.error("⚠️ Aucun alignement trouvé pour cette référence.");
+      return null;
     } catch (error) {
-      console.error('Erreur lors de la vérification de l’alignement :', error);
+      console.error("Erreur lors de la vérification de l'alignement :", error);
       if (error.response?.status === 404) {
-        toast.error('⚠️ Aucun alignement trouvé pour cet reference.');
+        toast.error("⚠️ Aucun alignement trouvé pour cette référence.");
       } else {
-        toast.error('❌ Erreur serveur lors de la vérification.');
+        toast.error("❌ Erreur serveur lors de la vérification de l'alignement.");
       }
       return null;
     }
@@ -478,21 +499,22 @@ const PermisConstruction = () => {
   };
 
   const handleVerifyConstructionExiste = async (referenceAlignement) => {
-    if (!referenceAlignement) return null;
+    const ref = String(referenceAlignement || "").trim();
+    if (!ref) return null;
 
     try {
+      // 404 côté API = aucune construction liée → null (référence encore libre)
       const constructionData =
-        await constructionService.getConstructionByReferenceAlignement(
-          referenceAlignement
-        );
+        await constructionService.getConstructionByReferenceAlignement(ref);
 
       if (!constructionData) return null;
 
       toast.warning(
-        "⚠️ Vous avez déjà une construction associée à cet alignement."
+        "⚠️ Cette référence d'alignement est déjà utilisée pour un permis de construction."
       );
       return constructionData;
     } catch (error) {
+      // Ne pas bloquer le parcours sur une erreur réseau non 404
       console.error("Erreur lors de la vérification de la construction:", error);
       return null;
     }
@@ -507,6 +529,8 @@ const PermisConstruction = () => {
 
     if (section.fields) {
       section.fields.forEach(field => {
+        // Champs hidden = gérés en statique côté API, pas de validation UI
+        if (field.hidden) return;
         if (field.required && isFieldVisible(field)) {
           const err = validateField(field.name, formData[field.name], field);
           if (err) {
@@ -672,6 +696,37 @@ const PermisConstruction = () => {
     }
   };
 
+
+  const getVisibleSections = (stepId = currentStep) =>
+    (sidebarItems[stepId] || []).filter((s) => !s.hidden);
+
+  const getNextVisibleSection = (stepId, sectionId) => {
+    const visible = getVisibleSections(stepId);
+    const idx = visible.findIndex((s) => s.id === sectionId);
+    if (idx >= 0 && idx < visible.length - 1) return { step: stepId, section: visible[idx + 1].id };
+    // next step first visible
+    const stepIds = Object.keys(sidebarItems).map(Number).sort((a, b) => a - b);
+    const si = stepIds.indexOf(stepId);
+    for (let i = si + 1; i < stepIds.length; i++) {
+      const vis = getVisibleSections(stepIds[i]);
+      if (vis.length) return { step: stepIds[i], section: vis[0].id };
+    }
+    return null;
+  };
+
+  const getPrevVisibleSection = (stepId, sectionId) => {
+    const visible = getVisibleSections(stepId);
+    const idx = visible.findIndex((s) => s.id === sectionId);
+    if (idx > 0) return { step: stepId, section: visible[idx - 1].id };
+    const stepIds = Object.keys(sidebarItems).map(Number).sort((a, b) => a - b);
+    const si = stepIds.indexOf(stepId);
+    for (let i = si - 1; i >= 0; i--) {
+      const vis = getVisibleSections(stepIds[i]);
+      if (vis.length) return { step: stepIds[i], section: vis[vis.length - 1].id };
+    }
+    return null;
+  };
+
   const getCurrentSection = () => {
     return sidebarItems[currentStep]?.[currentSection - 1];
   };
@@ -691,7 +746,7 @@ const PermisConstruction = () => {
             {section.files
               ? 'Téléchargez les documents requis (Optionnel)'
               : section.isDynamic
-                ? 'Ajoutez les caractéristiques de chaque pièce (Optionnel)'
+                ? 'Ajoutez les niveaux du projet (Optionnel)'
                 : 'Remplissez les informations demandées'}
           </p>
         </div>
@@ -798,6 +853,8 @@ const PermisConstruction = () => {
         {commonHeader}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {section.fields?.map(field => {
+            // Masqués UI (API reçoit des valeurs statiques)
+            if (field.hidden) return null;
             if (!isFieldVisible(field)) {
               return null;
             }
@@ -850,9 +907,16 @@ const PermisConstruction = () => {
   };
 
   const getStepProgress = () => {
-    const total = Object.values(sidebarItems).flat().length;
-    const done = Object.keys(completedSections).length;
-    return total > 0 ? Math.round((done / total) * 100) : 0;
+    const allVisible = Object.values(sidebarItems).flat().filter((s) => !s.hidden);
+    const total = allVisible.length || 1;
+    const done = Object.keys(completedSections).filter((key) => {
+      const [stepStr, secStr] = key.split('-');
+      const stepId = Number(stepStr);
+      const secId = Number(secStr);
+      const sec = (sidebarItems[stepId] || []).find((s) => s.id === secId);
+      return sec && !sec.hidden && completedSections[key];
+    }).length;
+    return Math.min(100, Math.round((done / total) * 100));
   };
 
   const handleNext = async () => {
@@ -863,7 +927,8 @@ const PermisConstruction = () => {
     const isInReferenceAlignementSection = currentStep === 1 && currentSection === 2;
 
     if (isInReferenceAlignementSection) {
-      if (!formData.referenceAlignement || formData.referenceAlignement.trim() === "") {
+      const ref = String(formData.referenceAlignement || "").trim();
+      if (!ref) {
         setErrors(prev => ({
           ...prev,
           referenceAlignement: "Ce champ est obligatoire."
@@ -871,13 +936,25 @@ const PermisConstruction = () => {
         return;
       }
 
-      const alignmentData = await handleVerifyAlignementExiste(formData.referenceAlignement);
-      const constructionData = await handleVerifyConstructionExiste(formData.referenceAlignement);
+      // Normaliser la saisie (espaces)
+      if (ref !== formData.referenceAlignement) {
+        setFormData(prev => ({ ...prev, referenceAlignement: ref }));
+      }
 
-      if (!alignmentData || constructionData) {
+      const alignmentData = await handleVerifyAlignementExiste(ref);
+      if (!alignmentData) {
         setErrors(prev => ({
           ...prev,
-          referenceAlignement: "La référence d’alignement est invalide ou introuvable."
+          referenceAlignement: "Aucun alignement trouvé pour cette référence."
+        }));
+        return;
+      }
+
+      const constructionData = await handleVerifyConstructionExiste(ref);
+      if (constructionData) {
+        setErrors(prev => ({
+          ...prev,
+          referenceAlignement: "Cette référence d'alignement est déjà utilisée pour un permis de construction."
         }));
         return;
       }
@@ -886,37 +963,63 @@ const PermisConstruction = () => {
         nom_demandaire,
         prenom_mandataire,
         cin_passeport_demandaire,
-        adresse_demandaire
+        adresse_demandaire,
+        nom_proprietaire,
+        adresse_proprietaire,
       } = alignmentData;
 
       const nomComplet = [prenom_mandataire, nom_demandaire]
-        .filter(x => x && x.trim() !== "")
-        .join(" ");
+        .filter(x => x && String(x).trim() !== "")
+        .join(" ") || nom_proprietaire || "";
+
+      // id_mandataire du demandeur = celui porté par l'alignement lié
+      const idMandataireAlign =
+        alignmentData.id_mandataire ||
+        alignmentData.idMandataire ||
+        alignmentData.mandataire ||
+        null;
 
       setFormData(prev => ({
         ...prev,
+        referenceAlignement: ref,
+        id_align: alignmentData.id_align ?? alignmentData.id ?? prev.id_align,
+        id_mandataire: idMandataireAlign || prev.id_mandataire,
         nomProprietaire: nomComplet || prev.nomProprietaire,
         cinProprietaire: cin_passeport_demandaire ? String(cin_passeport_demandaire) : prev.cinProprietaire,
-        adresseProprietaire: adresse_demandaire || prev.adresseProprietaire
+        adresseProprietaire: adresse_demandaire || adresse_proprietaire || prev.adresseProprietaire
       }));
     }
 
-    setCompletedSections(prev => ({
-      ...prev,
-      [`${currentStep}-${currentSection}`]: true
-    }));
+    setCompletedSections(prev => {
+      const next = {
+        ...prev,
+        [`${currentStep}-${currentSection}`]: true,
+      };
+      // Sections masquées de l'étape courante : considérées complétées (données statiques API)
+      (sidebarItems[currentStep] || [])
+        .filter((s) => s.hidden)
+        .forEach((s) => {
+          next[`${currentStep}-${s.id}`] = true;
+        });
+      return next;
+    });
 
+    const visibleHere = getVisibleSections(currentStep);
     const isLastStep = currentStep === steps.length;
-    const isLastSection = currentSection === (sidebarItems[currentStep]?.length || 1);
+    const isLastSection =
+      visibleHere.length > 0 &&
+      visibleHere[visibleHere.length - 1].id === currentSection;
 
     if (isLastStep && isLastSection) {
       const allSectionsCompleted = steps.every((step) =>
-        (sidebarItems[step.id] || []).every((section) =>
-          section.isDynamic ||
-          section.files ||
-          completedSections[`${step.id}-${section.id}`] ||
-          (step.id === currentStep && section.id === currentSection)
-        )
+        (sidebarItems[step.id] || [])
+          .filter((section) => !section.hidden)
+          .every((section) =>
+            section.isDynamic ||
+            section.files ||
+            completedSections[`${step.id}-${section.id}`] ||
+            (step.id === currentStep && section.id === currentSection)
+          )
       );
 
       if (!allSectionsCompleted) {
@@ -926,24 +1029,19 @@ const PermisConstruction = () => {
 
       await handleSubmit();
     } else {
-      const maxSections = sidebarItems[currentStep]?.length || 0;
-      if (currentSection < maxSections) {
-        setCurrentSection(currentSection + 1);
-      } else if (currentStep < steps.length) {
-        setCurrentStep(currentStep + 1);
-        setCurrentSection(1);
+      const next = getNextVisibleSection(currentStep, currentSection);
+      if (next) {
+        setCurrentStep(next.step);
+        setCurrentSection(next.section);
       }
     }
   };
 
   const handlePrevious = () => {
-    if (currentSection > 1) {
-      setCurrentSection(currentSection - 1);
-    } else if (currentStep > 1) {
-      const previousStep = currentStep - 1;
-      const maxSections = sidebarItems[previousStep]?.length || 1;
-      setCurrentStep(previousStep);
-      setCurrentSection(maxSections);
+    const prev = getPrevVisibleSection(currentStep, currentSection);
+    if (prev) {
+      setCurrentStep(prev.step);
+      setCurrentSection(prev.section);
     }
   };
 
@@ -1021,90 +1119,183 @@ const PermisConstruction = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <PermisHeader
-        steps={steps}
-        currentStep={currentStep}
-        getStepProgress={getStepProgress}
-        onReset={clearAllData}
-        onStepChange={handleStepChange}
-        completedSections={completedSections}
-        sidebarItems={sidebarItems}
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-300">
+      <AppSidebar
+        isSidebarOpen={isSidebarOpen}
+        toggleSidebar={toggleSidebar}
+        isMobile={isMobile}
       />
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-          <div className="flex flex-col lg:flex-row min-h-[600px]">
-            <PermisSidebar
-              steps={steps}
-              currentStep={currentStep}
-              currentSection={currentSection}
-              sidebarItems={sidebarItems}
-              completedSections={completedSections}
-              onSectionChange={setCurrentSection}
-            />
-            
-            <div className="flex-1 p-6 lg:p-8">
-              <div className="mb-6">
-                <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                  Demande de Permis de Construction
-                </h1>
-                <p className="text-gray-600">
-                  Remplissez toutes les sections pour soumettre votre demande
-                </p>
+
+      {isMobile && isSidebarOpen && (
+        <div
+          onClick={toggleSidebar}
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+        />
+      )}
+
+      <div className="lg:ml-64 flex-1 min-w-0 flex flex-col">
+        <HeaderDashboard
+          toggleSidebar={toggleSidebar}
+          isSidebarOpen={isSidebarOpen}
+          isMobile={isMobile}
+        />
+
+        <main className="flex-1 pt-[72px]">
+          <div className="px-4 sm:px-8 lg:px-10 py-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+                Demande de Permis de Construction
+              </h1>
+
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-medium border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 text-gray-500" />
+                <span>Quitter le parcours</span>
+              </button>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 px-4 sm:px-6 py-4">
+              <ol className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                {steps.map((step, index) => {
+                  const isCurrent = currentStep === step.id;
+                  const isCompleted = currentStep > step.id;
+                  return (
+                    <li key={step.id} className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleStepChange(step.id)}
+                        className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors ${
+                          isCurrent
+                            ? 'bg-[#269745]/10 dark:bg-[#269745]/20'
+                            : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                            isCompleted
+                              ? 'bg-[#269745] text-white'
+                              : isCurrent
+                                ? 'bg-[#269745] text-white ring-4 ring-[#269745]/20'
+                                : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                          }`}
+                        >
+                          {isCompleted ? <Check className="w-4 h-4" /> : step.id}
+                        </span>
+                        <span
+                          className={`text-xs sm:text-sm font-medium max-w-[9rem] sm:max-w-none leading-tight ${
+                            isCurrent
+                              ? 'text-[#269745]'
+                              : isCompleted
+                                ? 'text-gray-800 dark:text-gray-200'
+                                : 'text-gray-500 dark:text-gray-400'
+                          }`}
+                        >
+                          {step.title}
+                        </span>
+                      </button>
+                      {index < steps.length - 1 && (
+                        <div
+                          className={`hidden sm:block h-0.5 w-6 lg:w-10 rounded-full ${
+                            isCompleted ? 'bg-[#269745]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="mt-3 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                <span>Progression globale</span>
+                <span className="font-medium text-[#269745]">{getStepProgress()}%</span>
               </div>
+              <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#269745] transition-all duration-300"
+                  style={{ width: `${getStepProgress()}%` }}
+                />
+              </div>
+            </div>
 
-              {renderSection()}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 overflow-hidden">
+              <div className="flex flex-col lg:flex-row min-h-[560px]">
+                <PermisSidebar
+                  steps={steps}
+                  currentStep={currentStep}
+                  currentSection={currentSection}
+                  sidebarItems={sidebarItems}
+                  completedSections={completedSections}
+                  onSectionChange={setCurrentSection}
+                />
 
-              <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <button
-                  onClick={handlePrevious}
-                  disabled={currentStep === 1 && currentSection === 1}
-                  className="flex items-center gap-2 px-6 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ArrowBackIcon />
-                  Précédent
-                </button>
+                <div className="flex-1 p-6 lg:p-8">
+                  <div className="mb-6">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm">
+                      Remplissez toutes les sections pour soumettre votre demande
+                    </p>
+                  </div>
 
-                <div className="text-center">
-                  <span className="text-gray-700 font-medium">
-                    Étape {currentStep} sur {steps.length} • 
-                    Section {currentSection} sur {sidebarItems[currentStep]?.length || 1}
-                  </span>
+                  {renderSection()}
+
+                  <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={handlePrevious}
+                      disabled={currentStep === 1 && currentSection === 1}
+                      className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm font-medium border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ArrowBackIcon fontSize="small" />
+                      Précédent
+                    </button>
+
+                    <div className="text-center text-sm text-gray-600 dark:text-gray-400">
+                      <span className="font-medium text-gray-800 dark:text-gray-200">
+                        Étape {currentStep} sur {steps.length}
+                      </span>
+                      <span className="mx-1.5">•</span>
+                      <span>
+                        Section {getVisibleSections(currentStep).findIndex((s) => s.id === currentSection) + 1} sur {getVisibleSections(currentStep).length || 1}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      disabled={isSubmitting || isUploadingFile}
+                      className={`inline-flex items-center gap-2 h-10 px-5 rounded-xl text-sm font-medium text-white transition-colors ${
+                        (isSubmitting || isUploadingFile)
+                          ? 'bg-gray-400 cursor-not-allowed'
+                          : 'bg-[#269745] hover:bg-[#1e7a38]'
+                      }`}
+                    >
+                      {(isSubmitting || isUploadingFile) ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                          {isUploadingFile ? 'Upload en cours...' : 'Envoi en cours...'}
+                        </>
+                      ) : (
+                        <>
+                          {currentStep === steps.length && currentSection === (sidebarItems[currentStep]?.length || 1)
+                            ? 'Soumettre le dossier'
+                            : 'Suivant'}
+                          <ArrowForwardIcon fontSize="small" />
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-
-                <button
-                  onClick={handleNext}
-                  disabled={isSubmitting || isUploadingFile}
-                  className={`flex items-center gap-2 px-6 py-2 text-white rounded-lg transition-colors ${
-                    (isSubmitting || isUploadingFile)
-                      ? 'bg-gray-400 cursor-not-allowed' 
-                      : 'bg-green-500 hover:bg-green-600'
-                  }`}
-                >
-                  {(isSubmitting || isUploadingFile) ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      {isUploadingFile ? 'Upload en cours...' : 'Envoi en cours...'}
-                    </>
-                  ) : (
-                    <>
-                      {currentStep === steps.length && currentSection === (sidebarItems[currentStep]?.length || 1)
-                        ? 'Soumettre le dossier'
-                        : 'Suivant'}
-                      <ArrowForwardIcon />
-                    </>
-                  )}
-                </button>
               </div>
             </div>
           </div>
-        </div>
+        </main>
       </div>
 
       <ConfirmationModal />
     </div>
   );
 };
+
 
 export default PermisConstruction;

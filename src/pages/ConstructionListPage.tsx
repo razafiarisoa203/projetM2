@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import HeaderDashboard from "../components/HeaderDashboard";
 import { constructionService } from "../services/api/constructionSercvice";
+import { alignmentService } from "../services/api/alignmentService";
+import { authService } from "../services/api/authService";
 import {
   Eye,
   FileText,
@@ -20,6 +22,7 @@ import {
   ChevronLeft,
   X,
 } from "lucide-react";
+import { generateArreteAttachment } from "../utils/arreteConstruction";
 
 /* ====================== CONFIG ====================== */
 
@@ -243,16 +246,105 @@ const ConstructionListPage = () => {
     if (isMobile) setIsSidebarOpen((prev) => !prev);
   };
 
+  /**
+   * Les permis sont liés à un alignement.
+   * On part des alignements du mandataire (demandeur) connecté,
+   * puis on ne garde que les constructions dont la référence d'alignement
+   * correspond à l'un de ces alignements.
+   */
   const fetchConstructions = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const list = await constructionService.getConstructions();
-      setConstructions(Array.isArray(list) ? list : []);
+      // 1) Alignements du citoyen connecté (contiennent id_mandataire + référence)
+      const alignments = await alignmentService.getAllAlignment();
+      const alignmentList = Array.isArray(alignments) ? alignments : [];
+
+      const refSet = new Set();
+      const idAlignSet = new Set();
+
+      alignmentList.forEach((a) => {
+        const ref =
+          a?.referenceAlignement ||
+          a?.reference ||
+          a?.ref_alignement ||
+          a?.refAlignement ||
+          null;
+        if (ref) refSet.add(String(ref).trim().toUpperCase());
+
+        const idAlign = a?.id_align ?? a?.id ?? null;
+        if (idAlign != null && idAlign !== "") {
+          idAlignSet.add(String(idAlign));
+        }
+      });
+
+      // Aucun alignement pour ce demandeur → aucune construction à afficher
+      if (refSet.size === 0 && idAlignSet.size === 0) {
+        setConstructions([]);
+        return;
+      }
+
+      // 2) Récupérer les constructions (endpoint global) puis filtrer côté client
+      //    via la référence d'alignement / id_align (lien métier réel)
+      let all = [];
+      try {
+        all = await constructionService.getConstructions();
+      } catch (e) {
+        console.warn("[ConstructionList] getConstructions a échoué, repli par références:", e);
+        all = [];
+      }
+      all = Array.isArray(all) ? all : [];
+
+      // Repli : si l'API globale est vide, tenter une recherche par référence
+      if (all.length === 0 && refSet.size > 0) {
+        const byRef = await Promise.all(
+          [...refSet].map(async (ref) => {
+            try {
+              const row = await constructionService.getConstructionByReferenceAlignement(ref);
+              if (!row) return [];
+              return Array.isArray(row) ? row : [row];
+            } catch {
+              return [];
+            }
+          })
+        );
+        all = byRef.flat();
+      }
+
+      const mine = all.filter((c) => {
+        const cRef = String(
+          c?.referenceAlignement ||
+            c?.reference_alignement ||
+            c?.reference ||
+            c?.ref_alignement ||
+            ""
+        )
+          .trim()
+          .toUpperCase();
+        const cIdAlign = c?.id_align != null ? String(c.id_align) : "";
+
+        if (cRef && refSet.has(cRef)) return true;
+        if (cIdAlign && idAlignSet.has(cIdAlign)) return true;
+        return false;
+      });
+
+      // Dédupliquer par id_const si présent
+      const seen = new Set();
+      const unique = [];
+      for (const c of mine) {
+        const key = c?.id_const ?? c?.id ?? JSON.stringify(c);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(c);
+      }
+
+      setConstructions(unique);
     } catch (err) {
       console.error("Erreur:", err);
-      setError("Impossible de charger les permis de construction.");
+      setError(
+        err?.message || "Impossible de charger les permis de construction."
+      );
     } finally {
       setLoading(false);
     }
@@ -374,9 +466,49 @@ const ConstructionListPage = () => {
     setCurrentPage(1);
   };
 
-  const generatePDF = (construction) => {
-    console.log("Génération du PDF pour le permis:", construction.id_const);
-    alert(`Génération du PDF pour le permis #${construction.id_const}`);
+  const [arreteLoadingId, setArreteLoadingId] = useState(null);
+
+  /** Arrêté téléchargeable uniquement si le dossier est traité */
+  const canDownloadArrete = (statusKey) => statusKey === "traite";
+
+  const generatePDF = async (construction, statusKey) => {
+    if (!canDownloadArrete(statusKey)) {
+      alert("L'arrêté d'autorisation de construire n'est disponible que pour les dossiers traités.");
+      return;
+    }
+    const id = construction?.id_const ?? construction?.id;
+    if (id == null) return;
+    const loadingKey = String(id);
+    if (arreteLoadingId) return;
+    setArreteLoadingId(loadingKey);
+    try {
+      // Dossier détaillé pour le PDF (même principe que côté commune)
+      let dossier = { _raw: construction, id, status: construction?.statut_construction };
+      try {
+        const detail = await constructionService.getConstructionById(id);
+        if (detail) {
+          dossier = detail?._raw
+            ? detail
+            : { _raw: detail, id, status: detail?.statut_construction || construction?.statut_construction };
+        }
+      } catch (e) {
+        console.warn("[ConstructionList] détail KO, fallback liste:", e);
+      }
+      const out = await generateArreteAttachment(dossier);
+      const url = URL.createObjectURL(out.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = out.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("[ConstructionList] génération arrêté échouée:", e);
+      alert("Impossible de générer l'arrêté. Réessayez.");
+    } finally {
+      setArreteLoadingId(null);
+    }
   };
 
   const viewDetails = (constructionId) => {
@@ -796,14 +928,17 @@ const ConstructionListPage = () => {
                               >
                                 <Eye className="w-4 h-4" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => generatePDF(construction)}
-                                className="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 dark:hover:text-red-400 transition-colors"
-                                title="Télécharger PDF"
-                              >
-                                <Download className="w-4 h-4" />
-                              </button>
+                              {canDownloadArrete(statusKey) && (
+                                <button
+                                  type="button"
+                                  onClick={() => generatePDF(construction, statusKey)}
+                                  disabled={arreteLoadingId === String(construction.id_const)}
+                                  className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                  title="Télécharger l'arrêté d'autorisation de construire"
+                                >
+                                  <Download className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => viewDetails(construction.id_const)}
