@@ -242,7 +242,11 @@ const TerrainAddManualPage = () => {
         const data = await fokontanyService.getFokontanyByCommune(communeId);
         setFokontanys(
           data
-            .map((f) => ({ id: String((f as any).fokotany_id ?? (f as any).id ?? ""), name: String((f as any).name ?? "") }))
+            .map((f) => ({
+              // /form attend le formatted_id (ex: 704349881101), pas l'id numérique court.
+              id: String((f as any).formatted_id ?? (f as any).id ?? (f as any).fokotany_id ?? ""),
+              name: String((f as any).name ?? ""),
+            }))
             .filter((f) => f.id && f.name)
         );
       } catch (error) {
