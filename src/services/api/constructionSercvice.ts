@@ -29,9 +29,11 @@ export const constructionService = {
       const response = await axiosConfig.get(
         `/serviceconstruction/construction/by-mandataire/${encodeURIComponent(id_mandataire)}`
       );
-      const data = response.data;
+      const body = response.data;
+      const data = body?.data ?? body;
       if (Array.isArray(data)) return data;
       if (Array.isArray(data?.constructions)) return data.constructions;
+      if (Array.isArray(data?.items)) return data.items;
       if (Array.isArray(data?.data)) return data.data;
       return [];
     } catch (error) {
@@ -96,14 +98,22 @@ export const constructionService = {
   },
 
   async getConstructionByReferenceAlignement(referenceAlignement) {
-    if (!referenceAlignement) return null;
+    const ref = String(referenceAlignement || "").trim();
+    if (!ref) return null;
 
     try {
       const response = await axiosConfig.get(
-        `/serviceconstruction/construction/by-reference/${encodeURIComponent(referenceAlignement)}`
+        `/serviceconstruction/construction/by-reference/${encodeURIComponent(ref)}`
       );
-      return response.data?.data ?? response.data ?? null;
+      const body = response.data;
+      const payload = body?.data ?? body;
+      // Tableau vide ou objet vide => aucune construction liée
+      if (payload == null) return null;
+      if (Array.isArray(payload)) return payload.length ? payload[0] : null;
+      if (typeof payload === "object" && Object.keys(payload).length === 0) return null;
+      return payload;
     } catch (error) {
+      // 404 = aucune construction pour cette référence → OK pour continuer le parcours
       if (error.response?.status === 404) {
         return null;
       }
@@ -137,6 +147,12 @@ export const constructionService = {
       console.log('Envoi des données de permis de construction:', permisData);
 
       const submissionData = this.prepareConstructionData(permisData);
+
+      // Le backend construction n'accepte PAS id_mandataire dans le body
+      // (lien demandeur via referenceAlignement / id_align uniquement).
+      delete submissionData.id_mandataire;
+      delete submissionData.idMandataire;
+
       this.validateConstructionData(submissionData);
 
       const response = await axiosConfig.post('/serviceconstruction/construction', submissionData);
@@ -271,9 +287,33 @@ export const constructionService = {
 
       uploadedFilesInfo: this.prepareUploadedFilesInfo(uploadedFiles),
 
-      id_align: 1,
-      id_terrain: 1
+      // Lien métier via l'alignement (pas d'id_mandataire : rejeté par l'API construction)
+      id_align: formData.id_align || formData.idAlign || undefined,
+      id_terrain: formData.id_terrain || formData.idTerrain || undefined,
     };
+
+
+    // Valeurs statiques pour champs masqués UI (toujours exigés par l'API backend)
+    // Distances : gérées dans le parcours Alignement
+    const staticHiddenDefaults = {
+      distanceCheminPublic: 0,
+      distanceSentierPublic: 0,
+      distanceRouteNationale: 0,
+      distanceRiviere: 0,
+      distanceCanalPublic: 0,
+      distanceInstallationEnergie: 0,
+      distanceLigneElectrique: 0,
+      distanceProjetLimitePropriete: 0,
+      distanceMinimaleProjetConstructionExistante: 0,
+      // Équipement ouvrage : garde-corps & couloir retirés de l'UI
+      existantGardeCorp: false,
+      nbrCouloir: 0,
+    };
+    Object.entries(staticHiddenDefaults).forEach(([k, v]) => {
+      if (baseData[k] === undefined || baseData[k] === null || baseData[k] === '') {
+        baseData[k] = v;
+      }
+    });
 
     // Ne supprimer que les propriétés non requises si elles sont vides/undefined
     Object.keys(baseData).forEach(key => {
