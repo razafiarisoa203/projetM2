@@ -12,7 +12,20 @@ export const uploadFile = async (file) => {
       },
     });
 
-    return response.data;
+    // Le service upload répond `{ filename: "bucket/object" }` (parfois sous
+    // une enveloppe `{ data: ... }`). On normalise pour ne jamais perdre la
+    // référence `object_name` attendue par les services métier.
+    const body = response.data?.data ?? response.data;
+    const filename =
+      typeof body === 'string'
+        ? body
+        : body?.filename ?? body?.object_name ?? body?.file?.filename;
+
+    if (!filename || typeof filename !== 'string') {
+      throw new Error("Réponse invalide du service upload (filename manquant).");
+    }
+
+    return { filename, object_name: filename };
   } catch (error) {
     console.error('Error uploading file:', error);
     throw error;

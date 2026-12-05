@@ -1,4 +1,13 @@
 import axiosConfig from "./axios.config";
+import { nextSequentialStringId } from "../../utils/stringIds";
+
+export interface TerrainDocumentInput {
+  type_document: string;
+  object_name: string;
+  original_name?: string;
+  mime_type?: string;
+  size_bytes?: number;
+}
 
 export interface CreateTerrainPayload {
   id_terrain: string;
@@ -15,9 +24,10 @@ export interface CreateTerrainPayload {
   nature_terrain?: "Terrain nu" | "Bâti";
   statut_foncier?: "Titré" | "cadastré" | "certifié" | "non titré";
   usage_actuel?: string;
+  documents?: TerrainDocumentInput[];
 }
 
-export type NewTerrainPayload = Omit<CreateTerrainPayload, "id_terrain">;
+export type NewTerrainPayload = CreateTerrainPayload;
 export type UpdateTerrainPayload = Partial<NewTerrainPayload>;
 
 export interface TerrainRecord {
@@ -131,12 +141,7 @@ export const terrainService = {
 
   async getNextTerrainId(): Promise<string> {
     const terrains = await this.getTerrains();
-    const maxId = terrains.reduce((max, terrain) => {
-      const match = /^(d+)/.exec(terrain.id_terrain);
-      const idTerrain = match ? Number(match[1]) : 0;
-      return Number.isFinite(idTerrain) && idTerrain > max ? idTerrain : max;
-    }, 0);
-    return String(maxId + 1);
+    return nextSequentialStringId(terrains.map((terrain) => terrain.id_terrain));
   },
 
   async createTerrain(payload: NewTerrainPayload) {

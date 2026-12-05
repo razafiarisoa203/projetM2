@@ -181,7 +181,7 @@ const DashboardClient = () => {
 
   const fetchAlignments = async () => {
     try {
-      const data = await alignmentService.getAllAlignment(mandataireId);
+      const data = await alignmentService.getAllAlignment();
       setAlignments(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || "Erreur de récupération des alignements");

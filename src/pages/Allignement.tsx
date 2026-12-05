@@ -29,7 +29,6 @@ import MessageDisplay from '../components/alignements/MessageDisplay';
 import { notifyServiceTechniqueOnSubmission } from "../services/api/communeNotificationService";
 
 const INITIAL_FORM_DATA = {
-  id_mandataire: authService.getUserId() || null,
   status_proprietaire: null,
   qualite_demandeur: null,
   nif: null,
@@ -153,7 +152,6 @@ function Allignement() {
         contact_proprietaire: userData?.user_phone || '',
         email_proprietaire: userData?.user_email || '',
         age: '',
-        id_mandataire: currentUserId || id_citizen,
       };
 
       setFormData((prev) => ({ ...prev, ...formattedData }));
@@ -177,7 +175,6 @@ function Allignement() {
         contact_proprietaire: '',
         email_proprietaire: '',
         age: '',
-        id_mandataire: currentUserId || id_citizen,
       };
 
       setFormData((prev) => ({ ...prev, ...fallbackData }));
@@ -365,20 +362,46 @@ function Allignement() {
         throw new Error('Sélectionnez et validez un terrain actif avant la soumission.');
       }
 
-      const certFile = files.find((f) => f.type === 'certificat');
-      const planFile = files.find((f) => f.type === 'plan');
+      const normalize = (value) =>
+        String(value ?? "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim();
 
-      // ID de l'utilisateur connecté enregistré dans id_mandataire
-      const activeUserId = authService.getUserId() || id_citizen;
+      // Pièces déjà téléversées : on ne garde que celles qui ont une référence.
+      const documents = files
+        .filter((file) => file.object_name)
+        .map((file) => ({
+          type_document: file.type,
+          object_name: file.object_name,
+          original_name: file.original_name || file.name,
+          mime_type: file.mime_type || undefined,
+          size_bytes: file.size_bytes ?? undefined,
+        }));
+
+      const hasDocument = (type) =>
+        documents.some((document) => document.type_document === type);
+
+      if (!hasDocument("plan") || !hasDocument("certificat")) {
+        throw new Error(
+          "Le plan officiel et le certificat de situation juridique sont obligatoires."
+        );
+      }
+
+      const isTerrainTitre = normalize(selectedParcelle?.statut_foncier) === "titre";
+      if (isTerrainTitre && !hasDocument("propriete")) {
+        throw new Error(
+          "La pièce justifiant le droit de propriété est obligatoire pour un terrain titré."
+        );
+      }
 
       const alignmentData = {
-        id_mandataire: activeUserId,
         status_proprietaire: statutProprietaire || 'particulier',
         qualite_demandeur: qualiteDemandeur || 'proprietaire',
         nif: formData.nif || '000000000000',
-        id_cert_sit_jur: certFile ? certFile.name : null,
-        id_plan_off: planFile ? planFile.name : null,
         id_terrain: selectedParcelleId,
+        documents,
         nom_demandaire: qualiteDemandeur === 'mandataire' ? (formData.nom_demandaire || formData.nom2 || ' ') : (formData.nom || ' '),
         prenom_mandataire: qualiteDemandeur === 'mandataire' ? (formData.prenom_mandataire || formData.prenoms2 || ' ') : (formData.prenoms || ' '),
         cin_passeport_demandaire: qualiteDemandeur === 'mandataire' ? (formData.cin_passeport_demandaire || formData.cinPasseport2 || ' ') : (formData.cinPasseport || ' '),
@@ -475,7 +498,6 @@ function Allignement() {
         civilite2: '', nom2: '', prenoms2: '', cinPasseport2: '', fonction2: '', nationalite2: '', age: '', age2: '',
         nom_demandaire: '', prenom_mandataire: '', cin_passeport_demandaire: '', fonction_demandaire: '',
         nationalite_demandaire: '', age_demandaire: '',
-        id_mandataire: authService.getUserId() || id_citizen,
       });
 
       setUserDataLoaded(false);

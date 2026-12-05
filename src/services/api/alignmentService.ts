@@ -1,67 +1,26 @@
 // src/services/api/alignmentService.js
 import axiosConfig from "./axios.config";
-import { authService } from "./authService";
-
-/**
- * Retourne l'ID du citoyen connecté (même logique que HeaderDashboard).
- * Retourne null si l'utilisateur n'est pas identifié.
- */
-// Profil enregistré par l'application (contient id_citizen), lisible même si le token a expiré
-const readStoredProfile = () => {
-  try {
-    return JSON.parse(sessionStorage.getItem("user_profile") || "{}");
-  } catch {
-    return {};
-  }
-};
-
-const getCurrentCitizenId = async () => {
-  const user = authService.getUserInfo() || {};
-  const legacyUserId = user.id;
-  const storedProfile = readStoredProfile();
-
-  let id =
-    user.id_citizen ||
-    user.citizen_id ||
-    user.citizen?.id_citizen ||
-    storedProfile.id_citizen ||
-    storedProfile.citizen?.id_citizen ||
-    null;
-
-  // Repli : on demande le profil au serveur (/serviceauth/auth/profile)
-  if (!id) {
-    const profile = await authService.getUserProfile();
-    id =
-      profile?.id_citizen ||
-      profile?.citizen_id ||
-      profile?.citizen?.id_citizen ||
-      profile?.data?.id_citizen ||
-      null;
-  }
-
-  if (!id) id = legacyUserId || null;
-  return id ? String(id).trim() : null;
-};
 
 export const alignmentService = {
   // Récupération de tous les alignements du mandataire connecté
   getAllAlignment: async (mandataire = null) => {
-    // Si aucun ID n'est fourni, on utilise celui du citoyen connecté
-    const idMandataire = mandataire || (await getCurrentCitizenId());
-    if (!idMandataire) {
-      throw new Error("Impossible d'identifier le mandataire connecté.");
-    }
-
     try {
       const limit = 100;
       const alignments = [];
       let page = 1;
       let hasMorePages = true;
+      const hasMandataireFilter =
+        typeof mandataire === "string" && mandataire.trim().length > 0;
+      const endpoint = hasMandataireFilter
+        ? "/servicealignement/alignment"
+        : "/servicealignement/alignment/mine";
 
       while (hasMorePages) {
-        const response = await axiosConfig.get("/servicealignement/alignment", {
+        const response = await axiosConfig.get(endpoint, {
           params: {
-            mandataire: idMandataire,
+            ...(hasMandataireFilter
+              ? { mandataire: mandataire.trim() }
+              : {}),
             limit,
             page,
           },
@@ -104,9 +63,6 @@ export const alignmentService = {
 
       return alignments;
     } catch (error) {
-      if (error.response?.status === 404) {
-        return [];
-      }
       console.error("Erreur lors de la récupération des alignements:", error);
       throw error;
     }
@@ -150,28 +106,15 @@ export const alignmentService = {
     }
   },
 
-  // Création d'un alignement : id_mandataire = id_citizen de l'utilisateur connecté
+  // Le backend dérive le mandataire de l'identité authentifiée transmise par la gateway.
   createAlignment: async (donneAlignment) => {
-    const idMandataire = await getCurrentCitizenId();
-
-    if (!idMandataire) {
-      throw new Error("Utilisateur non identifié, veuillez vous reconnecter.");
-    }
-
-    // On écrase toute valeur vide ou " " envoyée par le formulaire
     let payload;
     if (donneAlignment instanceof FormData) {
-      donneAlignment.set("id_mandataire", idMandataire);
+      donneAlignment.delete("id_mandataire");
       payload = donneAlignment;
     } else {
-      payload = { ...donneAlignment, id_mandataire: idMandataire };
-    }
-
-    // Log de contrôle (à retirer une fois le problème réglé)
-    if (payload instanceof FormData) {
-      console.log("[alignmentService] id_mandataire envoyé :", payload.get("id_mandataire"));
-    } else {
-      console.log("[alignmentService] id_mandataire envoyé :", payload.id_mandataire);
+      payload = { ...donneAlignment };
+      delete payload.id_mandataire;
     }
 
     try {

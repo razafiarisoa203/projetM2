@@ -1,4 +1,5 @@
 import axiosConfig from "./axios.config";
+import { nextSequentialStringId } from "../../utils/stringIds";
 
 export interface TopoPoint {
   lat: number;
@@ -226,12 +227,7 @@ export const topoService = {
 
   async getNextTopoId(): Promise<string> {
     const topos = await this.getTopos({ sortBy: "id_topo", sortOrder: "DESC" });
-    const maxId = topos.reduce((max, topo) => {
-      const match = /^(\d+)/.exec(String(topo.id_topo ?? ""));
-      const value = match ? Number(match[1]) : 0;
-      return Number.isFinite(value) && value > max ? value : max;
-    }, 0);
-    return String(maxId + 1);
+    return nextSequentialStringId(topos.map((topo) => String(topo.id_topo ?? "")));
   },
 
   async createTopo(payload: CreateTopoPayload): Promise<TopoData> {
@@ -240,7 +236,7 @@ export const topoService = {
     return normalizeTopo((data ?? payload) as RawTopo, payload.id_topo);
   },
 
-  async getTopoById(idTopo: string | number): Promise<TopoData> {
+  async getTopoById(idTopo: string): Promise<TopoData> {
     try {
       const response = await axiosConfig.get(
         `/servicetopographie/topos/${encodeURIComponent(String(idTopo))}`
