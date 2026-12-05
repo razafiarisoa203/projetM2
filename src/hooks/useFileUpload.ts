@@ -3,7 +3,8 @@ import { uploadFile as uploadFileService } from '../services/api/uploadService';
 import { dataURLtoFile } from '../utils/uploadUtils';
 
 export const useFileUpload = () => {
-  const [files, setFiles] = useState([]); // liste des fichiers { type, name, dataURL }
+  // liste des fichiers { type, name, dataURL, object_name?, ... }
+  const [files, setFiles] = useState([]);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -17,7 +18,17 @@ export const useFileUpload = () => {
       setFiles(prev => {
         // supprimer l'ancien fichier du même type
         const filtered = prev.filter(f => f.type !== type);
-        return [...filtered, { type, name, dataURL }];
+        return [
+          ...filtered,
+          {
+            type,
+            name,
+            dataURL,
+            original_name: file.name,
+            mime_type: file.type || null,
+            size_bytes: file.size ?? null,
+          },
+        ];
       });
     };
     reader.readAsDataURL(file);

@@ -272,7 +272,7 @@ export const constructionService = {
       uploadedFilesInfo: this.prepareUploadedFilesInfo(uploadedFiles),
 
       id_align: 1,
-      id_terrain: 1
+      id_terrain: "1"
     };
 
     // Ne supprimer que les propriétés non requises si elles sont vides/undefined

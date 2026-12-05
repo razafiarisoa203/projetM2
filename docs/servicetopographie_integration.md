@@ -53,15 +53,29 @@ CORS : origines autorisées (`origin: true`, donc notamment `localhost` en dev),
 {
   "status": "success",
   "data": {
-    "id_topo": 1,
+    "id_topo": "1A",
     "num_titre": "T001",
     "num_parcelle": "PAR-001",
     "indice": "A",
     "superficie": "1200.50",
+    "polygone": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [47.523, -18.91],
+          [47.524, -18.91],
+          [47.524, -18.911],
+          [47.523, -18.911],
+          [47.523, -18.91]
+        ]
+      ]
+    },
     "section_dite": "Section A",
     "caton": "Canton Nord",
     "longitude": "47.521234",
-    "latitude": "-18.912345"
+    "latitude": "-18.912345",
+    "created_at": "2026-11-27T10:15:30Z",
+    "updated_at": "2026-11-27T10:15:30Z"
   },
   "meta": {
     "timestamp": "2026-11-27T10:15:30Z",
@@ -71,6 +85,10 @@ CORS : origines autorisées (`origin: true`, donc notamment `localhost` en dev),
 ```
 
 > `superficie`, `longitude` et `latitude` sont des colonnes `decimal` PostgreSQL : elles sont sérialisées en **chaînes** (`"1200.50"`), pas en nombres JSON. Convertir avec `Number()` avant tout calcul ou affichage numérique.
+>
+> `id_topo` est une **chaîne** (ex. `"1A"`), jamais un nombre. Ne pas utiliser `Number(id_topo)`.
+>
+> `polygone` est un GeoJSON `Polygon` stocké en `jsonb` (WGS84, coordonnées `[longitude, latitude]`, anneau fermé). Pas de PostGIS : le service ne fait aucun calcul spatial côté base.
 
 ### Succès — collection paginée (`GET /topos`)
 
@@ -406,20 +424,29 @@ export interface ApiErrorBody {
   meta: ApiMeta;
 }
 
+export interface TopoPolygon {
+  type: 'Polygon';
+  /** Anneaux `[longitude, latitude]` (WGS84), anneau extérieur fermé. */
+  coordinates: number[][][];
+}
+
 export interface Topo {
-  id_topo: number;
+  id_topo: string;
   num_titre: string;
   num_parcelle: string;
   indice?: string | null;
   superficie: string; // decimal sérialisé en chaîne
+  polygone?: TopoPolygon | null;
   section_dite?: string | null;
   caton?: string | null;
   longitude?: string | null;
   latitude?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
-export type CreateTopoDto = Pick<Topo, 'num_titre' | 'num_parcelle' | 'superficie'> &
-  Partial<Pick<Topo, 'indice' | 'section_dite' | 'caton' | 'longitude' | 'latitude'>>;
+export type CreateTopoDto = Pick<Topo, 'id_topo' | 'num_titre' | 'num_parcelle'> &
+  Partial<Pick<Topo, 'indice' | 'superficie' | 'polygone' | 'section_dite' | 'caton' | 'longitude' | 'latitude'>>;
 
 export type UpdateTopoDto = Partial<CreateTopoDto>;
 

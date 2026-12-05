@@ -12,9 +12,11 @@ import { communeService } from "../../services/api/communeService";
 import { fokontanyService } from "../../services/api/fokontanyService";
 import { terrainService, type NewTerrainPayload } from "../../services/api/terrainService";
 import { topoService, toGeoJsonPolygon, type CreateTopoPayload } from "../../services/api/topoService";
+import { uploadFile } from "../../services/api/uploadService";
 import { authService } from "../../services/api/authService";
 import { notificationService } from "../../services/api/notificationService";
 import axiosConfig from "../../services/api/axios.config";
+import { incrementStringId } from "../../utils/stringIds";
 import {
   fetchBoundaryGeometry,
   type BoundaryFeature,
@@ -27,8 +29,15 @@ import {
 
 type DocFile = {
   type: string;
+  code: string;
   obligation: string;
   file: File | null;
+  object_name?: string;
+  original_name?: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  uploading?: boolean;
+  error?: string;
 };
 
 type SelectOption = { id: string; name: string };
@@ -60,15 +69,15 @@ const BOUNDARY_MAX_ZOOM: Record<BoundaryLevel, number> = {
   fokontany: 17,
 };
 
-const TERRAIN_DOCUMENTS: Array<{ type: string; obligation: string }> = [
-  { type: "Plan de situation du terrain", obligation: "Obligatoire" },
-  { type: "Plan de délimitation / plan parcellaire", obligation: "Obligatoire" },
-  { type: "Titre foncier ou certificat foncier", obligation: "Selon le statut foncier" },
-  { type: "Certificat de situation juridique", obligation: "Si terrain titré et requis" },
-  { type: "Procès-verbal de bornage", obligation: "Si disponible ou requis" },
-  { type: "Plan topographique", obligation: "Selon la procédure" },
-  { type: "Photographies du terrain", obligation: "Obligatoire pour le recensement terrain" },
-  { type: "Autre pièce justificative", obligation: "Facultatif" },
+const TERRAIN_DOCUMENTS: Array<{ type: string; code: string; obligation: string }> = [
+  { type: "Plan de situation du terrain", code: "plan_situation", obligation: "Obligatoire" },
+  { type: "Plan de délimitation / plan parcellaire", code: "plan_parcellaire", obligation: "Obligatoire" },
+  { type: "Titre foncier ou certificat foncier", code: "titre_foncier", obligation: "Selon le statut foncier" },
+  { type: "Certificat de situation juridique", code: "certificat_situation_juridique", obligation: "Si terrain titré et requis" },
+  { type: "Procès-verbal de bornage", code: "pv_bornage", obligation: "Si disponible ou requis" },
+  { type: "Plan topographique", code: "plan_topographique", obligation: "Selon la procédure" },
+  { type: "Photographies du terrain", code: "photographie", obligation: "Obligatoire pour le recensement terrain" },
+  { type: "Autre pièce justificative", code: "autre", obligation: "Facultatif" },
 ];
 
 const getErrorMessage = (error: unknown) => {
@@ -146,7 +155,7 @@ const TerrainAddManualPage = () => {
   const [caton, setCaton] = useState("");
 
   const [documents, setDocuments] = useState<DocFile[]>(
-    TERRAIN_DOCUMENTS.map((d) => ({ type: d.type, obligation: d.obligation, file: null }))
+    TERRAIN_DOCUMENTS.map((d) => ({ type: d.type, code: d.code, obligation: d.obligation, file: null }))
   );
   const [polygonPoints, setPolygonPoints] = useState<LatLngPoint[]>([]);
   const [polygonArea, setPolygonArea] = useState(0);
@@ -309,8 +318,77 @@ const TerrainAddManualPage = () => {
     return () => { cancelled = true; };
   }, [boundaryLevel, boundaryId]);
 
-  const onFileChange = (index: number, file: File | null) => {
-    setDocuments((prev) => prev.map((d, i) => (i === index ? { ...d, file } : d)));
+  const onFileChange = async (index: number, file: File | null) => {
+    if (!file) {
+      setDocuments((prev) =>
+        prev.map((d, i) =>
+          i === index ? { ...d, file: null, object_name: undefined, error: undefined } : d
+        )
+      );
+      return;
+    }
+
+    setDocuments((prev) =>
+      prev.map((d, i) =>
+        i === index
+          ? {
+              ...d,
+              file,
+              uploading: true,
+              error: undefined,
+              object_name: undefined,
+              original_name: undefined,
+              mime_type: undefined,
+              size_bytes: undefined,
+            }
+          : d
+      )
+    );
+
+    try {
+      const result = await uploadFile(file);
+      const objectName = result?.object_name ?? result?.filename;
+      if (!objectName) {
+        throw new Error("Réponse du service upload invalide (référence manquante).");
+      }
+
+      setDocuments((prev) =>
+        prev.map((d, i) =>
+          i === index
+            ? {
+                ...d,
+                file,
+                uploading: false,
+                error: undefined,
+                object_name: objectName,
+                original_name: file.name,
+                mime_type: file.type || null,
+                size_bytes: file.size ?? null,
+              }
+            : d
+        )
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Échec du téléversement du document.";
+      setDocuments((prev) =>
+        prev.map((d, i) =>
+          i === index
+            ? {
+                ...d,
+                file: null,
+                uploading: false,
+                error: message,
+                object_name: undefined,
+                original_name: undefined,
+                mime_type: undefined,
+                size_bytes: undefined,
+              }
+            : d
+        )
+      );
+      toast.error(message);
+    }
   };
 
   const filesCount = documents.filter((d) => d.file).length;
@@ -339,6 +417,25 @@ const TerrainAddManualPage = () => {
     }
     if (!statusTerrain.trim() || !numTitre.trim() || !numParcelle.trim()) {
       const message = "Veuillez renseigner le numéro de titre, le numéro de parcelle et le statut du terrain.";
+      setSubmitError(message);
+      toast.error(message);
+      return;
+    }
+
+    if (documents.some((doc) => doc.uploading)) {
+      const message = "Veuillez attendre la fin du téléversement des documents.";
+      setSubmitError(message);
+      toast.error(message);
+      return;
+    }
+
+    const missingRequiredDocuments = documents.filter(
+      (doc) => doc.obligation === "Obligatoire" && !doc.object_name
+    );
+    if (missingRequiredDocuments.length > 0) {
+      const message = `Veuillez téléverser les pièces obligatoires : ${missingRequiredDocuments
+        .map((doc) => doc.type)
+        .join(", ")}.`;
       setSubmitError(message);
       toast.error(message);
       return;
@@ -379,6 +476,15 @@ const TerrainAddManualPage = () => {
               ? "non titré"
               : "Titré",
       usage_actuel: usageActuel.trim() || undefined,
+      documents: documents
+        .filter((doc) => doc.object_name)
+        .map((doc) => ({
+          type_document: doc.code,
+          object_name: doc.object_name as string,
+          original_name: doc.original_name || doc.file?.name,
+          mime_type: doc.mime_type || undefined,
+          size_bytes: doc.size_bytes ?? undefined,
+        })),
     };
 
     setIsSubmitting(true);
@@ -407,8 +513,7 @@ const TerrainAddManualPage = () => {
         } catch (error) {
           const status = (error as { response?: { status?: number } })?.response?.status;
           if (status !== 409 || attempt === 2) throw error;
-          const numericId = Number(idTopo);
-          idTopo = Number.isFinite(numericId) ? String(numericId + 1) : `${idTopo}-1`;
+          idTopo = incrementStringId(idTopo);
         }
       }
 
@@ -436,8 +541,7 @@ const TerrainAddManualPage = () => {
         } catch (error) {
           const status = (error as { response?: { status?: number } })?.response?.status;
           if (status !== 409 || attempt === 2) throw error;
-          const numericId = Number(idTerrain);
-          idTerrain = Number.isFinite(numericId) ? String(numericId + 1) : `${idTerrain}-1`;
+          idTerrain = incrementStringId(idTerrain);
         }
       }
     } catch (error) {
@@ -717,12 +821,24 @@ const TerrainAddManualPage = () => {
                       </td>
                       <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{doc.obligation}</td>
                       <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
-                        {doc.file ? <span className="text-emerald-600 dark:text-emerald-400">{doc.file.name}</span> : "Aucun fichier sélectionné"}
+                        {doc.uploading ? (
+                          <span className="text-emerald-600 dark:text-emerald-400">Téléversement…</span>
+                        ) : doc.object_name ? (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {doc.original_name || doc.file?.name} · téléversé
+                          </span>
+                        ) : doc.error ? (
+                          <span className="text-red-600 dark:text-red-400">{doc.error}</span>
+                        ) : doc.file ? (
+                          <span>{doc.file.name}</span>
+                        ) : (
+                          "Aucun fichier sélectionné"
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <label className="inline-flex cursor-pointer px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
                           Parcourir
-                          <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.zip" onChange={(ev) => onFileChange(index, ev.target.files?.[0] ?? null)} />
+                          <input type="file" className="hidden" disabled={doc.uploading || isSubmitting} accept=".pdf,.jpg,.jpeg,.png,.zip" onChange={(ev) => onFileChange(index, ev.target.files?.[0] ?? null)} />
                         </label>
                       </td>
                     </tr>
