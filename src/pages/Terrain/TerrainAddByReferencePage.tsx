@@ -103,7 +103,9 @@ const TerrainAddByReferencePage = () => {
         );
         record =
           terrains.find(
-            (item) => item.id_topo === (matchedTopo?.id_topo ?? -1)
+            (item) =>
+              matchedTopo?.id_topo != null &&
+              String(item.id_topo) === String(matchedTopo.id_topo)
           ) ??
           terrains.find(
             (item) =>

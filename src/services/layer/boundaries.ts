@@ -21,6 +21,14 @@ const ENDPOINTS: Record<BoundaryLevel, string> = {
   fokontany: "/serviceterritoire-v2/fokotanys",
 };
 
+// L'endpoint /{id}/form n'est pas exposé pour les fokontanys (APIs dispo: /commune/{id}, /district/{id}, /region/{id}, /).
+const FORM_SUPPORTED: Record<BoundaryLevel, boolean> = {
+  region: true,
+  district: true,
+  commune: true,
+  fokontany: false,
+};
+
 const SUPPORTED_GEOMETRIES = [
   "Polygon",
   "MultiPolygon",
@@ -67,6 +75,7 @@ export const fetchBoundaryGeometry = async (
 ): Promise<BoundaryFeature | null> => {
   const identifier = String(id ?? "").trim();
   if (!identifier) return null;
+  if (!FORM_SUPPORTED[level]) return null;
 
   const key = `${level}:${identifier}`;
   const cached = cache.get(key);
@@ -90,7 +99,10 @@ export const fetchBoundaryGeometry = async (
         return feature;
       }
     } catch (error) {
-      console.warn(`[boundary] Géométrie indisponible (${level} ${identifier}):`, error);
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status !== 404) {
+        console.warn(`[boundary] Géométrie indisponible (${level} ${identifier}):`, error);
+      }
     }
 
     cache.set(key, null);

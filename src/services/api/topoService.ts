@@ -5,9 +5,14 @@ export interface TopoPoint {
   lng: number;
 }
 
+export interface GeoJsonPolygon {
+  type: "Polygon";
+  coordinates: number[][][]; // [longitude, latitude]
+}
+
 export interface TopoData {
   [key: string]: unknown;
-  id_topo: number;
+  id_topo: string;
   titre: string;
   num_titre: string;
   num_parcelle: string;
@@ -17,8 +22,22 @@ export interface TopoData {
   caton: string | null;
   latitude: number | null;
   longitude: number | null;
+  polygone: GeoJsonPolygon | null;
   geometry: TopoPoint[] | null;
   geometryApprox: boolean;
+}
+
+export interface CreateTopoPayload {
+  id_topo: string;
+  num_titre: string;
+  num_parcelle: string;
+  indice?: string;
+  superficie: number;
+  polygone: GeoJsonPolygon;
+  section_dite?: string;
+  caton?: string;
+  longitude?: number;
+  latitude?: number;
 }
 
 type RawTopo = Record<string, unknown>;
@@ -95,7 +114,7 @@ const squareAroundPoint = (
 const resolveGeometry = (
   raw: RawTopo
 ): { points: TopoPoint[] | null; approx: boolean } => {
-  const candidate = raw.geometry ?? raw.geom ?? raw.polygon ?? raw.coordinates;
+  const candidate = raw.polygone ?? raw.geometry ?? raw.geom ?? raw.polygon ?? raw.coordinates;
   const points: TopoPoint[] = [];
   collectPoints(candidate, points);
 
@@ -123,11 +142,11 @@ const resolveGeometry = (
   return { points: null, approx: false };
 };
 
-const normalizeTopo = (raw: RawTopo, fallbackId?: number): TopoData => {
+const normalizeTopo = (raw: RawTopo, fallbackId?: string): TopoData => {
   const geometry = resolveGeometry(raw);
   return {
     ...raw,
-    id_topo: toNumber(raw.id_topo) ?? fallbackId ?? 0,
+    id_topo: String(raw.id_topo ?? fallbackId ?? ""),
     titre: String(raw.titre ?? raw.num_titre ?? ""),
     num_titre: String(raw.num_titre ?? raw.titre ?? ""),
     num_parcelle: String(raw.num_parcelle ?? ""),
@@ -137,9 +156,26 @@ const normalizeTopo = (raw: RawTopo, fallbackId?: number): TopoData => {
     caton: raw.caton == null ? null : String(raw.caton),
     latitude: toNumber(raw.latitude),
     longitude: toNumber(raw.longitude),
+    polygone:
+      raw.polygone && typeof raw.polygone === "object"
+        ? (raw.polygone as GeoJsonPolygon)
+        : null,
     geometry: geometry.points,
     geometryApprox: geometry.approx,
   };
+};
+
+/** Convertit les points dessinés (lat/lng) en GeoJSON WGS84 [longitude, latitude]. */
+export const toGeoJsonPolygon = (points: TopoPoint[]): GeoJsonPolygon => {
+  const ring = points.map((point) => [point.lng, point.lat]);
+  if (ring.length > 0) {
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) {
+      ring.push([first[0], first[1]]);
+    }
+  }
+  return { type: "Polygon", coordinates: [ring] };
 };
 
 export const topoService = {
@@ -162,9 +198,12 @@ export const topoService = {
           },
         });
         const body = response.data;
-        const rows = body?.data ?? body;
-        const pageTopos = Array.isArray(rows) ? (rows as RawTopo[]) : [];
-        allTopos.push(...pageTopos.map((raw) => normalizeTopo(raw)));
+        const rows = Array.isArray(body?.data)
+          ? (body.data as RawTopo[])
+          : Array.isArray(body)
+            ? (body as RawTopo[])
+            : [];
+        allTopos.push(...rows.map((raw) => normalizeTopo(raw)));
 
         const reportedPages = toNumber(
           body?.meta?.pagination?.total_pages ?? body?.links?.totalpage
@@ -173,7 +212,7 @@ export const topoService = {
           totalPages = reportedPages;
           hasMorePages = page < totalPages;
         } else {
-          hasMorePages = pageTopos.length === limit;
+          hasMorePages = rows.length === limit;
         }
         page += 1;
       }
@@ -185,15 +224,33 @@ export const topoService = {
     }
   },
 
+  async getNextTopoId(): Promise<string> {
+    const topos = await this.getTopos({ sortBy: "id_topo", sortOrder: "DESC" });
+    const maxId = topos.reduce((max, topo) => {
+      const match = /^(\d+)/.exec(String(topo.id_topo ?? ""));
+      const value = match ? Number(match[1]) : 0;
+      return Number.isFinite(value) && value > max ? value : max;
+    }, 0);
+    return String(maxId + 1);
+  },
+
+  async createTopo(payload: CreateTopoPayload): Promise<TopoData> {
+    const response = await axiosConfig.post("/servicetopographie/topos", payload);
+    const data = response.data?.data ?? response.data;
+    return normalizeTopo((data ?? payload) as RawTopo, payload.id_topo);
+  },
+
   async getTopoById(idTopo: string | number): Promise<TopoData> {
     try {
-      const response = await axiosConfig.get(`/servicetopographie/topos/${idTopo}`);
+      const response = await axiosConfig.get(
+        `/servicetopographie/topos/${encodeURIComponent(String(idTopo))}`
+      );
       const payload = response.data?.data ?? response.data;
       if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
         throw new Error("Réponse invalide du service topographie.");
       }
       const raw = payload as RawTopo;
-      return normalizeTopo(raw, idTopo);
+      return normalizeTopo(raw, String(idTopo));
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response?.status;
       if (status === 404) {
