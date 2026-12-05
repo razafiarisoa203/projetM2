@@ -65,6 +65,33 @@ const getTerrainLabel = (terrain: TerrainRecord) =>
     .filter(Boolean)
     .join(" · ");
 
+const mapStatutFoncierToTerrainStatus = (value: string | null | undefined) => {
+  const v = (value ?? "").trim().toLowerCase();
+  if (v === "titré" || v === "titre") return "titre";
+  if (v === "cadastré" || v === "cadastre") return "cadastre";
+  if (
+    v === "certifié" ||
+    v === "certifie" ||
+    v === "certificat foncier" ||
+    v === "certificat-foncier"
+  )
+    return "certificat-foncier";
+  // "non titré" / inconnu : on n'impose pas la vérification de titre.
+  return "cadastre";
+};
+
+const formatStatutFoncier = (value: string | null | undefined) => {
+  const v = (value ?? "").trim();
+  if (!v) return "Non renseigné";
+  const lower = v.toLowerCase();
+  if (lower === "titre" || lower === "titré") return "Titré";
+  if (lower === "cadastre" || lower === "cadastré") return "Cadastré";
+  if (lower === "certifie" || lower === "certifié" || lower === "certificat-foncier")
+    return "Certificat foncier";
+  if (lower === "non titré" || lower === "non titre") return "Non titré";
+  return v;
+};
+
 const Step4Terrain = ({
   statutTerrain,
   setStatutTerrain,
@@ -140,12 +167,20 @@ const Step4Terrain = ({
     const fromList =
       terrains.find((t) => getTerrainId(t) === String(selectedTerrainId)) || null;
     setSelectedTerrain(fromList);
+    if (fromList?.statut_foncier) {
+      setStatutTerrain(mapStatutFoncierToTerrainStatus(fromList.statut_foncier));
+    }
     let cancelled = false;
     setDetailLoading(true);
     terrainService
       .getTerrainById(String(selectedTerrainId))
       .then((terrain) => {
-        if (!cancelled && terrain) setSelectedTerrain(terrain);
+        if (!cancelled && terrain) {
+          setSelectedTerrain(terrain);
+          if (terrain.statut_foncier) {
+            setStatutTerrain(mapStatutFoncierToTerrainStatus(terrain.statut_foncier));
+          }
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -495,31 +530,23 @@ const Step4Terrain = ({
         />
 
         <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {["titre", "cadastre", "certificat-foncier"].map((status) => (
-              <label
-                key={status}
-                className={`flex items-center min-h-11 cursor-pointer px-3.5 py-2.5 rounded-lg border transition-colors ${
-                  statutTerrain === status
-                    ? "bg-green-50 dark:bg-green-900/20 border-[#269745]"
-                    : "border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="statutTerrain"
-                  value={status}
-                  checked={statutTerrain === status}
-                  onChange={(e) => {
-                    setStatutTerrain(e.target.value);
-                  }}
-                  className="w-4 h-4 shrink-0 accent-[#269745]"
-                />
-                <span className="ml-3 min-w-0 text-[13px] font-medium text-slate-900 dark:text-gray-200 capitalize">
-                  {t(`alignment.${status.replace("-", "_")}`)}
-                </span>
-              </label>
-            ))}
+          <div>
+            <span className="block text-xs font-medium text-slate-900 dark:text-gray-200 mb-2">
+              Statut juridique
+            </span>
+            <div
+              className={`${CONTROL} flex items-center bg-gray-50 dark:bg-gray-800/60`}
+              aria-readonly="true"
+            >
+              <span className={selectedTerrain?.statut_foncier ? "font-medium text-slate-900 dark:text-white" : "text-slate-400 dark:text-gray-500"}>
+                {selectedTerrain
+                  ? formatStatutFoncier(selectedTerrain.statut_foncier)
+                  : "Sélectionnez un terrain"}
+              </span>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500 dark:text-gray-400">
+              Statut juridique récupéré automatiquement depuis la fiche terrain (non modifiable).
+            </p>
           </div>
 
           {/* Champ num_titre + bouton vérifier (uniquement pour titre) */}
