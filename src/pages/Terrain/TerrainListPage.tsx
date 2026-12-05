@@ -186,8 +186,8 @@ const TerrainListPage = () => {
       return;
     }
 
-    const topoId = Number(editForm.id_topo);
-    if (!Number.isInteger(topoId)) return;
+    const topoId = String(editForm.id_topo).trim();
+    if (!topoId) return;
 
     let cancelled = false;
     setLoadingEditTopoSurface(true);
@@ -198,7 +198,7 @@ const TerrainListPage = () => {
       })
       .catch(() => {
         if (cancelled) return;
-        const localTopo = topoOptions.find((topo) => topo.id_topo === topoId);
+        const localTopo = topoOptions.find((topo) => String(topo.id_topo) === topoId);
         setEditTopoSurface(localTopo?.superficie ?? null);
       })
       .finally(() => {
@@ -294,8 +294,8 @@ const TerrainListPage = () => {
     e.preventDefault();
     if (!editingTerrain) return;
 
-    const idTopo = Number(editForm.id_topo);
-    if (!Number.isInteger(idTopo)) {
+    const idTopo = String(editForm.id_topo).trim();
+    if (!idTopo) {
       toast.error("Le numéro de parcelle sélectionné est invalide.");
       return;
     }

@@ -6,7 +6,7 @@ export interface CreateTerrainPayload {
   district_id: string;
   commune_id: string;
   fokontany_id: string;
-  id_topo: number;
+  id_topo: string;
   id_domaine: string;
   status_terrain: string;
   designation_terrain?: string;
@@ -18,16 +18,16 @@ export interface CreateTerrainPayload {
 }
 
 export type NewTerrainPayload = Omit<CreateTerrainPayload, "id_terrain">;
-
 export type UpdateTerrainPayload = Partial<NewTerrainPayload>;
 
 export interface TerrainRecord {
   id_terrain: string;
+  id_user?: string | null;
   region_id: string;
   district_id: string;
   commune_id: string;
   fokontany_id: string;
-  id_topo: number;
+  id_topo: string;
   id_domaine: string;
   status_terrain: string;
   designation_terrain: string | null;
@@ -42,10 +42,17 @@ export interface TerrainRecord {
   fokontany: string;
 }
 
+interface JsendListBody {
+  data?: unknown;
+  meta?: { pagination?: { total_pages?: unknown } };
+  links?: { nextpage?: unknown; totalpage?: unknown };
+}
+
 const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
   const fokontany = terrain.fokontany_id;
   return {
     id_terrain: String(terrain.id_terrain ?? ""),
+    id_user: terrain.id_user == null ? null : String(terrain.id_user),
     region_id: String(terrain.region_id ?? ""),
     district_id: String(terrain.district_id ?? ""),
     commune_id: String(terrain.commune_id ?? ""),
@@ -57,13 +64,11 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
               ""
           )
         : String(fokontany ?? ""),
-    id_topo: Number(terrain.id_topo ?? 0),
+    id_topo: String(terrain.id_topo ?? ""),
     id_domaine: String(terrain.id_domaine ?? ""),
     status_terrain: String(terrain.status_terrain ?? ""),
-    designation_terrain:
-      terrain.designation_terrain == null ? null : String(terrain.designation_terrain),
-    localisation_adresse:
-      terrain.localisation_adresse == null ? null : String(terrain.localisation_adresse),
+    designation_terrain: terrain.designation_terrain == null ? null : String(terrain.designation_terrain),
+    localisation_adresse: terrain.localisation_adresse == null ? null : String(terrain.localisation_adresse),
     type_terrain: terrain.type_terrain == null ? null : String(terrain.type_terrain),
     nature_terrain: terrain.nature_terrain == null ? null : String(terrain.nature_terrain),
     statut_foncier: terrain.statut_foncier == null ? null : String(terrain.statut_foncier),
@@ -84,40 +89,20 @@ export const terrainService = {
       let hasMorePages = true;
 
       while (hasMorePages) {
-        const response = await axiosConfig.get("/serviceterrain/terrains", {
-          params: {
-            sortBy: "id_terrain",
-            sortOrder: "DESC",
-            limit,
-            page,
-          },
+        const response = await axiosConfig.get<JsendListBody>("/serviceterrain/terrains", {
+          params: { sortBy: "id_terrain", sortOrder: "DESC", limit, page },
         });
-        const body = response.data;
-        const result = body?.data ?? body;
-        const rows = result?.data ?? result;
-        const pageTerrains = Array.isArray(rows)
-          ? (rows as Record<string, unknown>[])
-          : [];
-        terrains.push(...pageTerrains.map(normalizeTerrain));
+        const body = response.data ?? {};
+        const rows = Array.isArray(body.data) ? (body.data as Record<string, unknown>[]) : [];
+        terrains.push(...rows.map(normalizeTerrain));
 
-        const pagination =
-          result?.meta?.pagination ??
-          result?.pagination ??
-          body?.meta?.pagination ??
-          body?.pagination;
-        const reportedPages =
-          pagination?.total_pages ??
-          pagination?.totalPages ??
-          result?.totalPages ??
-          body?.totalPages ??
-          result?.links?.totalpage ??
-          body?.links?.totalpage;
-        const totalPages =
-          reportedPages == null ? null : Number(reportedPages);
-        hasMorePages =
-          totalPages !== null && Number.isFinite(totalPages)
-            ? page < totalPages
-            : pageTerrains.length === limit;
+        const totalPages = Number(body.meta?.pagination?.total_pages ?? body.links?.totalpage);
+        if (Number.isFinite(totalPages)) {
+          hasMorePages = page < totalPages;
+        } else {
+          const nextPage = Number(body.links?.nextpage);
+          hasMorePages = Number.isFinite(nextPage) ? page < nextPage : rows.length === limit;
+        }
         page += 1;
       }
 
@@ -130,7 +115,7 @@ export const terrainService = {
 
   async getTerrainById(id_terrain: string): Promise<TerrainRecord | null> {
     try {
-      const response = await axiosConfig.get(`/serviceterrain/terrains/${id_terrain}`);
+      const response = await axiosConfig.get(`/serviceterrain/terrains/${encodeURIComponent(id_terrain)}`);
       const data = response.data?.data ?? response.data;
       if (data && typeof data === "object" && !Array.isArray(data)) {
         return normalizeTerrain(data as Record<string, unknown>);
@@ -141,17 +126,15 @@ export const terrainService = {
         console.error("[terrainService] Erreur lors de la récupération du terrain:", error);
       }
     }
-
-    const terrains = await this.getTerrains();
-    return terrains.find((terrain) => terrain.id_terrain === id_terrain) ?? null;
+    return null;
   },
 
   async getNextTerrainId(): Promise<string> {
     const terrains = await this.getTerrains();
     const maxId = terrains.reduce((max, terrain) => {
-      const match = /^(\d+)/.exec(terrain.id_terrain);
-      const id_terrain = match ? Number(match[1]) : 0;
-      return Number.isFinite(id_terrain) && id_terrain > max ? id_terrain : max;
+      const match = /^(d+)/.exec(terrain.id_terrain);
+      const idTerrain = match ? Number(match[1]) : 0;
+      return Number.isFinite(idTerrain) && idTerrain > max ? idTerrain : max;
     }, 0);
     return String(maxId + 1);
   },
@@ -159,7 +142,7 @@ export const terrainService = {
   async createTerrain(payload: NewTerrainPayload) {
     try {
       const response = await axiosConfig.post("/serviceterrain/terrains", payload);
-      return response.data;
+      return response.data?.data ?? response.data;
     } catch (error) {
       console.error("[terrainService] Erreur lors de la création du terrain:", error);
       throw error;
@@ -168,8 +151,11 @@ export const terrainService = {
 
   async updateTerrain(id_terrain: string, payload: UpdateTerrainPayload) {
     try {
-      const response = await axiosConfig.patch(`/serviceterrain/terrains/${id_terrain}`, payload);
-      return response.data;
+      const response = await axiosConfig.patch(
+        `/serviceterrain/terrains/${encodeURIComponent(id_terrain)}`,
+        payload
+      );
+      return response.data?.data ?? response.data;
     } catch (error) {
       console.error("[terrainService] Erreur lors de la modification du terrain:", error);
       throw error;
@@ -178,7 +164,7 @@ export const terrainService = {
 
   async deleteTerrain(id_terrain: string) {
     try {
-      await axiosConfig.delete(`/serviceterrain/terrains/${id_terrain}`);
+      await axiosConfig.delete(`/serviceterrain/terrains/${encodeURIComponent(id_terrain)}`);
     } catch (error) {
       console.error("[terrainService] Erreur lors de la suppression du terrain:", error);
       throw error;

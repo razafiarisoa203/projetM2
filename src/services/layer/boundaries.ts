@@ -90,7 +90,10 @@ export const fetchBoundaryGeometry = async (
         return feature;
       }
     } catch (error) {
-      console.warn(`[boundary] Géométrie indisponible (${level} ${identifier}):`, error);
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status !== 404) {
+        console.warn(`[boundary] Géométrie indisponible (${level} ${identifier}):`, error);
+      }
     }
 
     cache.set(key, null);
