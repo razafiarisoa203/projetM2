@@ -13,6 +13,8 @@ import {
   Check,
   CheckCheck,
   X,
+  UserRound,
+  Settings,
 } from "lucide-react";
 import { authService } from "../services/api/authService";
 import { citoyenService } from "../services/api/citoyenService";
@@ -33,8 +35,8 @@ const PAGE_LABELS = [
   { match: ["/terrain"], parent: "Terrain", current: "Vue d'ensemble" },
   { match: ["/paiements"], parent: "Paiements", current: "Historique" },
   { match: ["/demandeur"], parent: "Demandeur", current: "Vue d'ensemble" },
-  { match: ["/utilisateurs"], parent: "Administration", current: "Utilisateurs" },
-  { match: ["/parametres"], parent: "Administration", current: "Paramètres" },
+  { match: ["/profil"], parent: "Compte", current: "Mon profil" },
+  { match: ["/parametres"], parent: "Préférences", current: "Paramètres de l’application" },
 ];
 
 const getCrumbs = (pathname) => {
@@ -515,6 +517,24 @@ const HeaderDashboard = ({
                   </p>
                 )}
               </div>
+              <Link
+                to="/profil"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <UserRound className="w-4 h-4" />
+                Mon profil
+              </Link>
+              <Link
+                to="/parametres"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <Settings className="w-4 h-4" />
+                Paramètres
+              </Link>
               <button
                 type="button"
                 role="menuitem"

@@ -265,12 +265,12 @@ const PaymentsPage = () => {
             {error && (
               <div
                 role="alert"
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mx-4 lg:mx-20 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-900/20 p-4 text-sm text-red-800 dark:text-red-300"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mx-4 lg:mx-20 rounded-xl border border-yellow-200 dark:border-yellow-900/60 bg-yellow-50 dark:bg-yellow-900/20 p-4 text-sm text-yellow-800 dark:text-yellow-300"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold">Historique indisponible</p>
+                    <p className="font-semibold">Historique pas encore indisponible</p>
                     <p className="mt-0.5">{error}</p>
                   </div>
                 </div>

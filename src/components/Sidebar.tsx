@@ -4,7 +4,6 @@ import {
   Mountain,
   Map,
   User,
-  Users,
   Settings,
   ShieldCheck,
   LayoutDashboard,
@@ -67,10 +66,10 @@ const mainItems = [
 
 const adminItems = [
   {
-    title: "Utilisateurs",
-    icon: Users,
-    path: "/utilisateurs",
-    match: ["/utilisateurs"],
+    title: "Mon profil",
+    icon: User,
+    path: "/profil",
+    match: ["/profil"],
   },
   {
     title: "Paramètres",
@@ -138,7 +137,7 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
         <div className="my-4 border-t border-gray-100 dark:border-gray-700" />
 
         <p className="px-3 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Administration
+          Compte et préférences
         </p>
         <ul className="space-y-1">{adminItems.map(renderItem)}</ul>
       </nav>

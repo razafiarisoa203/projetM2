@@ -191,10 +191,10 @@ export const authService = {
     if (!token) throw new Error("Token not found");
     try {
       const payload = {
-        ...(user_pseudo && { user_pseudo }),
-        ...(user_email && { user_email }),
-        ...(user_phone && { user_phone }),
-        ...(user_password && { user_password }),
+        ...(user_pseudo !== undefined && user_pseudo !== null && { user_pseudo }),
+        ...(user_email !== undefined && user_email !== null && { user_email }),
+        ...(user_phone !== undefined && user_phone !== null && { user_phone }),
+        ...(user_password !== undefined && user_password !== null && { user_password }),
       };
 
       const response = await axiosConfig.put(
