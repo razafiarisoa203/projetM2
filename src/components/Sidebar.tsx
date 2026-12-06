@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   LayoutDashboard,
   MapPinPen,
+  CreditCard,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -49,6 +50,12 @@ const mainItems = [
     icon: Map,
     path: "/terrain",
     match: ["/terrain"],
+  },
+  {
+    title: "Paiements",
+    icon: CreditCard,
+    path: "/paiements",
+    match: ["/paiements"],
   },
   {
     title: "Demandeur",

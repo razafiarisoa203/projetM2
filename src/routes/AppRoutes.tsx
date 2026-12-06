@@ -8,6 +8,7 @@ import RegisterComplete from "../pages/Authentification/RegisterComplete";
 // Pages principales
 import HomePage from "../pages/HomePage";
 import DashboardClient from "../pages/DashboardClient";
+import PaymentsPage from "../pages/PaymentsPage";
 
 // Alignement
 import Allignement from "../pages/Allignement";
@@ -90,6 +91,14 @@ function App() {
           element={
             <ProfileRequiredRoute>
               <DashboardClient />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/paiements"
+          element={
+            <ProfileRequiredRoute>
+              <PaymentsPage />
             </ProfileRequiredRoute>
           }
         />

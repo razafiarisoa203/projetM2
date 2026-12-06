@@ -31,6 +31,7 @@ const PAGE_LABELS = [
   { match: ["/permis"], parent: "Permis de Construire", current: "Nouvelle demande" },
   { match: ["/permis-remblai"], parent: "Permis de Remblayage", current: "Registre" },
   { match: ["/terrain"], parent: "Terrain", current: "Vue d'ensemble" },
+  { match: ["/paiements"], parent: "Paiements", current: "Historique" },
   { match: ["/demandeur"], parent: "Demandeur", current: "Vue d'ensemble" },
   { match: ["/utilisateurs"], parent: "Administration", current: "Utilisateurs" },
   { match: ["/parametres"], parent: "Administration", current: "Paramètres" },
