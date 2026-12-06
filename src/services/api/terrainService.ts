@@ -9,6 +9,17 @@ export interface TerrainDocumentInput {
   size_bytes?: number;
 }
 
+export interface TerrainDocumentRecord {
+  id_document: number;
+  id_terrain: string;
+  type_document: string;
+  object_name: string;
+  original_name: string | null;
+  mime_type: string | null;
+  size_bytes: string | null;
+  created_at: string;
+}
+
 export interface CreateTerrainPayload {
   id_terrain: string;
   region_id: string;
@@ -50,6 +61,7 @@ export interface TerrainRecord {
   district: string;
   commune: string;
   fokontany: string;
+  documents: TerrainDocumentRecord[];
 }
 
 interface JsendListBody {
@@ -87,6 +99,19 @@ const normalizeTerrain = (terrain: Record<string, unknown>): TerrainRecord => {
     district: String(terrain.district ?? ""),
     commune: String(terrain.commune ?? ""),
     fokontany: String(terrain.fokontany ?? ""),
+    documents: Array.isArray(terrain.documents)
+      ? terrain.documents.map((document: Record<string, unknown>) => ({
+          id_document: Number(document.id_document),
+          id_terrain: String(document.id_terrain ?? terrain.id_terrain ?? ""),
+          type_document: String(document.type_document ?? ""),
+          object_name: String(document.object_name ?? ""),
+          original_name:
+            document.original_name == null ? null : String(document.original_name),
+          mime_type: document.mime_type == null ? null : String(document.mime_type),
+          size_bytes: document.size_bytes == null ? null : String(document.size_bytes),
+          created_at: String(document.created_at ?? ""),
+        }))
+      : [],
   };
 };
 
@@ -137,6 +162,38 @@ export const terrainService = {
       }
     }
     return null;
+  },
+
+  async downloadTerrainDocument(
+    id_terrain: string,
+    id_document: number
+  ): Promise<Blob> {
+    try {
+      const response = await axiosConfig.get(
+        `/serviceterrain/terrains/${encodeURIComponent(id_terrain)}/documents/${id_document}/download`,
+        { responseType: "blob" }
+      );
+      return response.data;
+    } catch (error) {
+      console.error("[terrainService] Erreur lors du téléchargement de la pièce:", error);
+      throw error;
+    }
+  },
+
+  async previewTerrainDocument(
+    id_terrain: string,
+    id_document: number
+  ): Promise<Blob> {
+    try {
+      const response = await axiosConfig.get(
+        `/serviceterrain/terrains/${encodeURIComponent(id_terrain)}/documents/${id_document}/preview`,
+        { responseType: "blob" }
+      );
+      return response.data;
+    } catch (error) {
+      console.error("[terrainService] Erreur lors de l'aperçu de la pièce:", error);
+      throw error;
+    }
   },
 
   async getNextTerrainId(): Promise<string> {

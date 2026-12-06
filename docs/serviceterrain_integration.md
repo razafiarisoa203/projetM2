@@ -35,6 +35,7 @@ Toutes les routes ci-dessous sont **relatives à la base URL**. Ne pas ajouter u
 | `POST` | `/terrains/:id_terrain/documents` | Ajouter une pièce justificative | `201` |
 | `DELETE` | `/terrains/:id_terrain/documents/:id_document` | Supprimer une pièce | `200` |
 | `GET` | `/terrains/:id_terrain/documents/:id_document/download` | Télécharger une pièce (proxy upload) | `200` |
+| `GET` | `/terrains/:id_terrain/documents/:id_document/preview` | Aperçu protégé d’une pièce | `200` |
 | `GET` | `/health` | Health check | `200` |
 
 ### Dépendances externes
@@ -46,9 +47,11 @@ Le service valide les références à la création et à la mise à jour. Côté
 | Service Territoire | `https://gateway.tsirylab.com/serviceterritoire-v2` | Commune, région, district, fokontany ; fournit aussi les libellés affichés dans les réponses |
 | Service Topographie | `http://localhost:3003/servicetopographie` | Vérifie `id_topo` via `GET /topos/:id` |
 | Service Domaine | `http://localhost:3002/servicedomaine` | Vérifie `id_domaine` via `GET /domaines/:id` |
-| Service Upload | `http://localhost:5012/serviceupload` (`UPLOAD_URL`) | Stocke les binaires des pièces jointes, proxy de téléchargement et suppression |
+| Service Upload | `UPLOAD_URL` (ex. `http://localhost:5012/serviceupload` en local) | Stocke les binaires des pièces jointes, proxy de téléchargement et aperçu |
 
-Si une URL n’est pas configurée ou si un service externe est injoignable, le terrain renvoie `502 BAD_GATEWAY`.
+Si une URL d’un service externe nécessaire aux références de terrain n’est pas configurée ou si ce service est injoignable, le terrain renvoie `502 BAD_GATEWAY`.
+
+Pour le téléchargement et l’aperçu en production, configurer `UPLOAD_URL` dans l’environnement de `serviceterrain` vers l’adresse du service upload joignable depuis ce service (par exemple `http://serviceupload:5012/serviceupload` sur un réseau Docker). Ne pas laisser `localhost` si upload et terrain tournent dans des conteneurs distincts : `localhost` désignerait le conteneur terrain et produirait une erreur `502`. L’aperçu intégré accepte les PDF, PNG, JPEG, GIF et WEBP; les autres formats restent téléchargeables.
 
 ### En-têtes et CORS
 
