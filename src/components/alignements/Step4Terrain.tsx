@@ -106,6 +106,7 @@ const Step4Terrain = ({
   setSelectedTerrainId,
   selectedTerrain,
   setSelectedTerrain,
+  onTerrainDetailLoadingChange = () => {},
 }) => {
   const [verificationMessage, setVerificationMessage] = useState("");
   const [terrainVisible, setTerrainVisible] = useState(false);
@@ -156,10 +157,13 @@ const Step4Terrain = ({
     if (!selectedTerrainId) {
       setSelectedTerrain(null);
       setDetailLoading(false);
+      onTerrainDetailLoadingChange(false);
       return;
     }
     // Fiche déjà chargée (retour sur l'étape) : pas de nouvel appel
     if (selectedTerrain && getTerrainId(selectedTerrain) === String(selectedTerrainId)) {
+      setDetailLoading(false);
+      onTerrainDetailLoadingChange(false);
       return;
     }
     // En attendant la fiche détaillée (ou si elle échoue), on s'appuie sur
@@ -172,6 +176,7 @@ const Step4Terrain = ({
     }
     let cancelled = false;
     setDetailLoading(true);
+    onTerrainDetailLoadingChange(true);
     terrainService
       .getTerrainById(String(selectedTerrainId))
       .then((terrain) => {
@@ -192,7 +197,10 @@ const Step4Terrain = ({
         );
       })
       .finally(() => {
-        if (!cancelled) setDetailLoading(false);
+        if (!cancelled) {
+          setDetailLoading(false);
+          onTerrainDetailLoadingChange(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -346,6 +354,7 @@ const Step4Terrain = ({
   ]);
 
   const handleTerrainChange = (terrainId: string) => {
+    onTerrainDetailLoadingChange(Boolean(terrainId));
     setSelectedTerrainId(terrainId);
     setSelectedTerrain(null);
     setFormData((prev) => ({

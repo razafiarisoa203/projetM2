@@ -4,8 +4,18 @@ import { toast } from "react-toastify";
 import PolygonDrawMap, {
   type LatLngPoint,
 } from "../../components/Terrain/PolygonDrawMap";
-import { terrainService, type TerrainRecord } from "../../services/api/terrainService";
+import {
+  terrainService,
+  type TerrainDocumentRecord,
+  type TerrainRecord,
+} from "../../services/api/terrainService";
 import { topoService, type TopoData } from "../../services/api/topoService";
+
+type TerrainDocumentPreview = {
+  name: string;
+  url: string;
+  mimeType: string;
+};
 
 const Field = ({
   label,
@@ -106,6 +116,9 @@ const TerrainDetailPage = () => {
   const [parcelMessage, setParcelMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [downloadingDocumentId, setDownloadingDocumentId] = useState<number | null>(null);
+  const [previewingDocumentId, setPreviewingDocumentId] = useState<number | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<TerrainDocumentPreview | null>(null);
 
   useEffect(() => {
     const loadTerrain = async () => {
@@ -149,6 +162,11 @@ const TerrainDetailPage = () => {
     };
     void loadTerrain();
   }, [id_terrain]);
+
+  useEffect(() => {
+    if (!previewDocument) return;
+    return () => URL.revokeObjectURL(previewDocument.url);
+  }, [previewDocument]);
 
   if (loading) {
     return (
@@ -218,6 +236,68 @@ const TerrainDetailPage = () => {
     }
     setParcelMessage("");
     setParcelPolygon(topoPolygon);
+  };
+
+  const downloadDocument = async (terrainDocument: TerrainDocumentRecord) => {
+    setDownloadingDocumentId(terrainDocument.id_document);
+    try {
+      const blob = await terrainService.downloadTerrainDocument(
+        terrain.id_terrain,
+        terrainDocument.id_document
+      );
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download =
+        terrainDocument.original_name ||
+        terrainDocument.object_name.split("/").pop() ||
+        `document-${terrainDocument.id_document}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (downloadError) {
+      console.error("[TerrainDetailPage] Erreur lors du téléchargement de la pièce:", downloadError);
+      toast.error(
+        downloadError instanceof Error
+          ? `Téléchargement impossible : ${downloadError.message}`
+          : "Impossible de télécharger cette pièce."
+      );
+    } finally {
+      setDownloadingDocumentId(null);
+    }
+  };
+
+  const viewDocument = async (terrainDocument: TerrainDocumentRecord) => {
+    setPreviewingDocumentId(terrainDocument.id_document);
+    try {
+      const blob = await terrainService.previewTerrainDocument(
+        terrain.id_terrain,
+        terrainDocument.id_document
+      );
+      setPreviewDocument({
+        name:
+          terrainDocument.original_name ||
+          terrainDocument.object_name.split("/").pop() ||
+          `Document ${terrainDocument.id_document}`,
+        url: URL.createObjectURL(blob),
+        mimeType: (
+          terrainDocument.mime_type || blob.type || "application/octet-stream"
+        )
+          .split(";")[0]
+          .trim()
+          .toLowerCase(),
+      });
+    } catch (previewError) {
+      console.error("[TerrainDetailPage] Erreur lors de l'aperçu de la pièce:", previewError);
+      toast.error(
+        previewError instanceof Error
+          ? `Aperçu impossible : ${previewError.message}`
+          : "Impossible d'afficher cette pièce."
+      );
+    } finally {
+      setPreviewingDocumentId(null);
+    }
   };
 
   return (
@@ -319,8 +399,67 @@ const TerrainDetailPage = () => {
           </div>
         </SectionCard>
 
+        <SectionCard step={3} title="Pièces justificatives">
+          {terrain.documents.length === 0 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Aucune pièce justificative associée à ce terrain.
+            </p>
+          ) : (
+            <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+              {terrain.documents.map((terrainDocument) => {
+                const filename =
+                  terrainDocument.original_name ||
+                  terrainDocument.object_name.split("/").pop() ||
+                  `Document ${terrainDocument.id_document}`;
+                const isDownloading =
+                  downloadingDocumentId === terrainDocument.id_document;
+                const isPreviewing =
+                  previewingDocumentId === terrainDocument.id_document;
+                const isBusy =
+                  downloadingDocumentId !== null || previewingDocumentId !== null;
+
+                return (
+                  <li
+                    key={terrainDocument.id_document}
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-900 dark:text-white break-all">
+                        {filename}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {terrainDocument.type_document.replace(/_/g, " ")}
+                        {terrainDocument.created_at &&
+                          ` · ${new Date(terrainDocument.created_at).toLocaleDateString("fr-FR")}`}
+                      </p>
+                    </div>
+                    <div className="flex gap-2 self-start sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => void viewDocument(terrainDocument)}
+                        disabled={isBusy}
+                        className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
+                      >
+                        {isPreviewing ? "Ouverture…" : "Voir"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void downloadDocument(terrainDocument)}
+                        disabled={isBusy}
+                        className="px-3 py-2 rounded-lg border border-emerald-600 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
+                      >
+                        {isDownloading ? "Téléchargement…" : "Télécharger"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SectionCard>
+
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
-          <p>Données MATAC · les pièces justificatives ne sont pas exposées par l&apos;API.</p>
+          <p>Données MATAC · pièces jointes stockées dans le service upload.</p>
           <button
             type="button"
             onClick={() => navigate("/terrain")}
@@ -330,6 +469,57 @@ const TerrainDetailPage = () => {
           </button>
         </div>
       </main>
+      {previewDocument && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 md:p-6"
+          role="presentation"
+          onClick={() => setPreviewDocument(null)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Aperçu de ${previewDocument.name}`}
+            className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#101A2E]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+              <h2 className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">
+                {previewDocument.name}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPreviewDocument(null)}
+                className="shrink-0 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                Fermer
+              </button>
+            </header>
+            <div className="flex min-h-0 flex-1 items-center justify-center bg-gray-100 dark:bg-[#0B1220]">
+              {previewDocument.mimeType.startsWith("image/") ? (
+                <img
+                  src={previewDocument.url}
+                  alt={previewDocument.name}
+                  className="max-h-full max-w-full object-contain"
+                />
+              ) : previewDocument.mimeType === "application/pdf" ? (
+                <iframe
+                  title={`Aperçu de ${previewDocument.name}`}
+                  src={previewDocument.url}
+                  sandbox="allow-scripts"
+                  className="h-full w-full border-0"
+                />
+              ) : (
+                <p className="p-6 text-center text-sm text-gray-600 dark:text-gray-300">
+                  L’aperçu intégré est disponible pour les PDF, PNG, JPEG,
+                  GIF et WEBP.
+                  Fermez cet aperçu puis utilisez « Télécharger » pour ouvrir
+                  ce fichier.
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };

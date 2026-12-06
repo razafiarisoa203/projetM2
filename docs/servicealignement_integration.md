@@ -187,9 +187,7 @@ Content-Type: application/json
 
 Champs requis : `status_proprietaire`, `qualite_demandeur`, `nif` et `id_terrain`. Le backend déduit `id_mandataire` de l’identité authentifiée fournie par le gateway (`x-user-id`, sinon `user_id` ou `sub` du JWT) et compare cette même identité à `id_user` du terrain. Le client ne doit pas envoyer `id_mandataire` ; une valeur legacy dans le corps est ignorée. `id_citizen` est une identité différente et ne doit pas être utilisée comme identifiant de compte.
 
-Les pièces jointes sont transmises dans `documents[]` (binaires **déjà téléversés** dans `serviceupload`). Elles sont obligatoires :
-- `plan` et `certificat` pour toute demande ;
-- `propriete` en plus lorsque le terrain est **titré** (`statut_foncier` renvoyé par `serviceterrain`).
+MATAC affiche les documents déjà rattachés au terrain sélectionné, récupérés depuis le détail de `serviceterrain`. La soumission d'un alignement ne demande donc aucun nouveau téléversement et n'exige pas `documents[]`. Ce champ reste facultatif pour compatibilité avec les clients qui joignent encore des documents propres à l'alignement.
 
 Les champs `id_cert_sit_jur` et `id_plan_off` sont **dépréciés** (compatibilité temporaire) : ne plus les envoyer.
 
@@ -199,29 +197,6 @@ Les champs `id_cert_sit_jur` et `id_plan_off` sont **dépréciés** (compatibili
   "qualite_demandeur": "Demandeur principal",
   "nif": "12345678901",
   "id_terrain": "140104670000",
-  "documents": [
-    {
-      "type_document": "plan",
-      "object_name": "default/1710000000000-uuid.pdf",
-      "original_name": "plan.pdf",
-      "mime_type": "application/pdf",
-      "size_bytes": 102400
-    },
-    {
-      "type_document": "certificat",
-      "object_name": "default/1710000000001-uuid.pdf",
-      "original_name": "certificat.pdf",
-      "mime_type": "application/pdf",
-      "size_bytes": 204800
-    },
-    {
-      "type_document": "propriete",
-      "object_name": "default/1710000000002-uuid.pdf",
-      "original_name": "titre.pdf",
-      "mime_type": "application/pdf",
-      "size_bytes": 51200
-    }
-  ],
   "nom_demandaire": "Moana",
   "prenom_mandataire": "Faly",
   "cin_passeport_demandaire": "101251007007",
@@ -240,7 +215,7 @@ Les champs `id_cert_sit_jur` et `id_plan_off` sont **dépréciés** (compatibili
 }
 ```
 
-`montant` est un nombre. Les valeurs des champs de nom et d’adresse sont des chaînes. `statut_alignement` accepte `Reçus`, `en attente` ou `traité`. Les types de pièces acceptés sont `propriete`, `plan`, `certificat` et `autre`.
+`montant` est un nombre. Les valeurs des champs de nom et d’adresse sont des chaînes. `statut_alignement` accepte `Reçus`, `en attente` ou `traité`. `documents[]` peut être omis ; s'il est fourni par un client legacy, les types acceptés sont `propriete`, `plan`, `certificat` et `autre`, et les fichiers doivent déjà exister dans `serviceupload`.
 
 La création est transactionnelle : l’alignement et ses `documents` sont enregistrés ensemble, ou pas du tout.
 
@@ -304,7 +279,7 @@ Le binaire reste géré par `serviceupload` : ces endpoints ne manipulent que le
 
 ## Gestion des erreurs
 
-- `400` : données invalides, terrain inexistant, pièces obligatoires manquantes.
+- `400` : données invalides ou terrain inexistant.
 - `403` : terrain appartenant à un autre mandataire.
 - `404` : alignement, pièce ou référence introuvable.
 - `502` / `503` : le service terrain, le service upload ou le stockage a répondu avec une erreur / est indisponible.
