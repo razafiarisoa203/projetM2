@@ -69,13 +69,39 @@ export const alignmentService = {
   },
 
   getConstructionByReference: async (referenceAlignement) => {
+    const ref = String(referenceAlignement || "").trim();
+    if (!ref) return null;
+
     try {
       const response = await axiosConfig.get(
-        `/servicealignement/alignment/by-reference/${referenceAlignement}`
+        `/servicealignement/alignment/by-reference/${encodeURIComponent(ref)}`
       );
-      return response.data;
+      // Support JSend et formes plates : { data: {...} } | { data: { data: {...} } } | {...}
+      const body = response.data;
+      const payload = body?.data ?? body;
+      const alignment =
+        payload && typeof payload === "object" && !Array.isArray(payload)
+          ? payload?.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+            ? payload.data
+            : payload
+          : null;
+
+      if (!alignment || typeof alignment !== "object") return null;
+
+      // Normaliser le champ référence (backends hétérogènes)
+      if (!alignment.referenceAlignement) {
+        alignment.referenceAlignement =
+          alignment.reference ||
+          alignment.ref_alignement ||
+          alignment.refAlignement ||
+          ref;
+      }
+      return alignment;
     } catch (error) {
-      console.error("❌ Erreur lors de la récupération de la construction :", error);
+      if (error.response?.status === 404) {
+        return null;
+      }
+      console.error("❌ Erreur lors de la récupération de l'alignement par référence :", error);
       throw error;
     }
   },
@@ -193,7 +219,34 @@ export const alignmentService = {
    * 3) servicetopographie/topos/:id
    * Retourne un objet prêt pour buildPvData / generateBothAttachments.
    */
-  getFullDossierForDocuments: async (id) => {
+  /**
+   * Alignement par référence (même endpoint que la commune).
+   * Alias clair de getConstructionByReference.
+   */
+  getAlignmentByReference: async (referenceAlignement) => {
+    return alignmentService.getConstructionByReference(referenceAlignement);
+  },
+
+  /**
+   * Contexte complet pour documents (arrêté / PV) :
+   * référence → alignement → terrain → topographie.
+   */
+  getFullContextByReference: async (referenceAlignement) => {
+    const base = await alignmentService.getConstructionByReference(referenceAlignement);
+    if (!base) return null;
+    const id = base?.id_align ?? base?.id;
+    if (id != null && /^\d+$/.test(String(id))) {
+      try {
+        return await alignmentService.getFullDossierForDocuments(id);
+      } catch (e) {
+        console.warn("[getFullContextByReference] enrichissement KO:", e?.message || e);
+        return { ...base, _raw: base };
+      }
+    }
+    return { ...base, _raw: base };
+  },
+
+    getFullDossierForDocuments: async (id) => {
     const unwrap = (value) => {
       if (value == null) return value;
       if (Array.isArray(value)) return value;

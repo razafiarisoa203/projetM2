@@ -13,7 +13,7 @@ export default function DynamicPieceManager({ pieces, onPiecesChange, errors }) 
     return (
         <div className="mb-6">
             <div className="flex flex-col sm:flex-row justify-between mb-4 gap-3">
-                <label className="text-sm font-medium text-gray-700">Caractéristiques des pièces</label>
+                <label className="text-sm font-medium text-gray-700">Niveau</label>
                 <div className="flex items-center">
                     <button onClick={addPiece} className="flex items-center bg-[#269745] text-white px-3 py-1 rounded-lg">
                         <MaterialIcon name="add" /> <span className="ml-2">Ajouter</span>
@@ -25,7 +25,7 @@ export default function DynamicPieceManager({ pieces, onPiecesChange, errors }) 
                 {pieces.map((piece, i) => (
                     <div key={piece.id} className="p-4 border rounded-lg bg-gray-50">
                         <div className="flex justify-between items-start mb-3">
-                            <h4 className="text-sm font-semibold">Pièce {i + 1}</h4>
+                            <h4 className="text-sm font-semibold">Niveau {i + 1}</h4>
                             <button onClick={() => removePiece(piece.id)} className="text-red-500 hover:text-red-700">
                                 <MaterialIcon name="delete" />
                             </button>

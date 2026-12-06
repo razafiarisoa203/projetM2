@@ -36,10 +36,10 @@ const iconMap = {
 };
 
 const PermisSidebar = ({ steps, currentStep, currentSection, sidebarItems, completedSections, onSectionChange }) => (
-    <div className="w-full md:w-80 bg-gray-50 border-r border-gray-200">
-        <div className="p-4 md:p-6 border-b border-gray-200">
-            <h3 className="font-semibold text-gray-900 flex items-center">
-                <span className="mr-2">
+    <div className="w-full md:w-80 bg-gray-50 dark:bg-gray-900/40 border-r border-gray-200 dark:border-gray-700">
+        <div className="p-4 md:p-6 border-b border-gray-200 dark:border-gray-700">
+            <h3 className="font-semibold text-gray-900 dark:text-white flex items-center">
+                <span className="mr-2 text-[#269745]">
                     {iconMap[steps[currentStep - 1]?.icon] || <PersonIcon fontSize="small" />}
                 </span>
                 <span className="text-sm md:text-base">{steps[currentStep - 1]?.title}</span>
@@ -47,20 +47,21 @@ const PermisSidebar = ({ steps, currentStep, currentSection, sidebarItems, compl
         </div>
         <div className="p-3 md:p-4 space-y-2">
             <div className="grid grid-cols-1 gap-2">
-                {sidebarItems[currentStep]?.map(item => (
+                {sidebarItems[currentStep]?.filter((item) => !item.hidden).map(item => (
                     <button
                         key={item.id}
+                        type="button"
                         onClick={() => onSectionChange(item.id)}
-                        className={`w-full flex items-center p-3 rounded-lg text-left transition-all ${item.id === currentSection
+                        className={`w-full flex items-center p-3 rounded-xl text-left transition-all ${item.id === currentSection
                                 ? 'bg-[#269745] text-white shadow-md'
-                                : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
+                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-600'
                             }`}
                     >
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center mr-3 ${item.id === currentSection
-                                ? 'bg-white bg-opacity-20 text-white'
+                                ? 'bg-white/20 text-white'
                                 : completedSections[`${currentStep}-${item.id}`]
-                                    ? 'bg-green-100 text-green-600'
-                                    : 'bg-gray-100 text-gray-600'
+                                    ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                             }`}>
                             {completedSections[`${currentStep}-${item.id}`]
                                 ? iconMap.check
