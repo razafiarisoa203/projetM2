@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle, CreditCard, FileText, Info, Lock, Map as MapIcon } from "lucide-react";
 import { territoireService } from "../../services/api/territoireService";
-import { dataURLtoFile } from "../../utils/uploadUtils";
 import axiosConfig from "../../services/api/axios.config";
+import type { TerrainDocumentRecord } from "../../services/api/terrainService";
 import { DEFAULT_COMMUNE_GRIDS } from "../../services/tariffs/defaultCommuneGrids";
 import { evaluateTariffGrid } from "../../services/tariffs/engine/evaluator";
 import { formatMGA } from "../../services/tariffs/engine/calculators";
@@ -13,13 +13,7 @@ const CARD =
   "rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 sm:p-6";
 
 // Numéros des étapes dans Allignement.tsx
-const STEP = { terrain: 1, implantation: 2, demandeur: 3, proprietaire: 4, documents: 5 };
-
-const DOCUMENT_LABELS = {
-  propriete: "Pièce justifiant le droit de propriété",
-  plan: "Plan officiel",
-  certificat: "Certificat situation juridique",
-};
+const STEP = { terrain: 1, implantation: 2, demandeur: 3, proprietaire: 4 };
 
 const matchesId = (item, id) =>
   [item.formatted_id, item.region_id, item.commune_id, item.id].some(
@@ -75,7 +69,7 @@ const InfoGrid = ({ children }) => (
 
 const Step7Recapitulatif = ({
   formData,
-  files,
+  terrainDocuments,
   statutTerrain,
   statutProprietaire,
   qualiteDemandeur,
@@ -87,7 +81,6 @@ const Step7Recapitulatif = ({
   const [regionName, setRegionName] = useState("");
   const [communeName, setCommuneName] = useState("");
   const [namesLoading, setNamesLoading] = useState(Boolean(selectedRegion));
-  const [consultError, setConsultError] = useState("");
   const [noticeModalOpen, setNoticeModalOpen] = useState(false);
   const [backendSnapshot, setBackendSnapshot] = useState<any>(null);
   const [calculationSource, setCalculationSource] = useState<"backend" | "official_grid">("official_grid");
@@ -251,18 +244,6 @@ const Step7Recapitulatif = ({
       cancelled = true;
     };
   }, [selectedRegion, selectedCommune]);
-
-  const handleConsult = (file) => {
-    setConsultError("");
-    try {
-      const url = URL.createObjectURL(dataURLtoFile(file.dataURL, file.name));
-      window.open(url, "_blank", "noopener");
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) {
-      console.error("Erreur lors de l'ouverture du document :", error);
-      setConsultError(`Impossible d'ouvrir ${file.name}.`);
-    }
-  };
 
   const isPersonneMorale = statutProprietaire === "personne-morale";
   const isMandataire = !isPersonneMorale && qualiteDemandeur === "mandataire";
@@ -443,45 +424,35 @@ const Step7Recapitulatif = ({
       </Section>
 
       <Section
-        title="Documents joints à la demande"
-        subtitle={`${files.length} ${files.length > 1 ? "pièces jointes" : "pièce jointe"}`}
-        editLabel="Documents"
-        onEdit={() => setCurrentStep(STEP.documents)}
+        title="Documents du terrain sélectionné"
+        subtitle={`${terrainDocuments.length} ${terrainDocuments.length > 1 ? "pièces disponibles" : "pièce disponible"}`}
       >
-        {files.length === 0 ? (
+        {terrainDocuments.length === 0 ? (
           <p className="text-[13px] font-normal text-slate-500 dark:text-gray-400">
-            {t("alignment.aucun_fichier_selectionne")}
+            Aucun document n’est rattaché au terrain sélectionné.
           </p>
         ) : (
           <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-            {files.map((file) => (
-              <li key={file.type} className="flex items-center gap-4 py-3.5">
+            {terrainDocuments.map((document: TerrainDocumentRecord) => (
+              <li key={document.id_document} className="flex items-center gap-4 py-3.5">
                 <span className="w-9 h-9 shrink-0 rounded-md bg-green-50 dark:bg-green-900/30 text-[#269745] flex items-center justify-center">
                   <FileText className="w-4 h-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-slate-900 dark:text-white">
-                    {DOCUMENT_LABELS[file.type] || file.type}
+                    {document.original_name ||
+                      document.object_name.split("/").pop() ||
+                      `Document ${document.id_document}`}
                   </span>
                   <span className="block mt-1 text-[11px] font-normal text-slate-500 dark:text-gray-400 break-all">
-                    {file.name}
+                    {document.type_document.replace(/_/g, " ")}
+                    {document.created_at &&
+                      ` · ${new Date(document.created_at).toLocaleDateString("fr-FR")}`}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleConsult(file)}
-                  className="shrink-0 py-2 text-xs font-semibold text-green-800 dark:text-green-400 hover:underline"
-                >
-                  Consulter
-                </button>
               </li>
             ))}
           </ul>
-        )}
-        {consultError && (
-          <p role="alert" className="mt-3 text-xs text-red-700 dark:text-red-300">
-            {consultError}
-          </p>
         )}
       </Section>
 

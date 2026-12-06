@@ -4,12 +4,12 @@ import { Check, ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Swal from "sweetalert2";
 import { useFormData } from '../hooks/useFormData';
-import { useFileUpload } from '../hooks/useFileUpload';
 import { useParcelleImplantation } from '../hooks/useParcelleImplantation';
 import { alignmentService } from '../services/api/alignmentService';
 import { citoyenService } from '../services/api/citoyenService';
 import { authService } from '../services/api/authService';
 import { notificationService } from '../services/api/notificationService';
+import type { TerrainRecord } from '../services/api/terrainService';
 import {
   buildConfirmationEmail,
   buildProcessorMessage,
@@ -86,10 +86,10 @@ const INITIAL_FORM_DATA = {
 function Allignement() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { files, isUploadingFile, fileInputRef, uploadFile, clearFiles, setFiles } = useFileUpload();
   const [statutTerrain, setStatutTerrain] = useState('titre');
   const [currentStep, setCurrentStep] = useState(1);
   const [terrainVerified, setTerrainVerified] = useState(false);
+  const [isTerrainDetailLoading, setIsTerrainDetailLoading] = useState(false);
   const [statutProprietaire, setStatutProprietaire] = useState('particulier');
   const [qualiteDemandeur, setQualiteDemandeur] = useState('proprietaire');
   const { formData, setFormData, handleInputChange, updateFormData } = useFormData(INITIAL_FORM_DATA);
@@ -97,7 +97,7 @@ function Allignement() {
   const [selectedCommune, setSelectedCommune] = useState('');
   // Parcelle choisie à l'étape 1 : source de la région et de la commune (étape 2)
   const [selectedParcelleId, setSelectedParcelleId] = useState('');
-  const [selectedParcelle, setSelectedParcelle] = useState(null);
+  const [selectedParcelle, setSelectedParcelle] = useState<TerrainRecord | null>(null);
   const implantation = useParcelleImplantation(selectedParcelle, setSelectedRegion, setSelectedCommune);
   const [isLoadingUserData, setIsLoadingUserData] = useState(false);
   const [userDataLoaded, setUserDataLoaded] = useState(false);
@@ -251,7 +251,7 @@ function Allignement() {
     switch (currentStep) {
       case 1:
         // Étape 1 = Identité terrain : uniquement si terrain vérifié / disponible
-        if (terrainVerified) {
+        if (terrainVerified && !isTerrainDetailLoading) {
           setCurrentStep(currentStep + 1);
         }
         break;
@@ -282,37 +282,10 @@ function Allignement() {
 
   const handleStepClick = (stepNumber) => {
     // Empêcher d'aller aux étapes suivantes si le terrain n'est pas vérifié
-    if (stepNumber > 1 && !terrainVerified) {
+    if (stepNumber > 1 && (!terrainVerified || isTerrainDetailLoading)) {
       return;
     }
     setCurrentStep(stepNumber);
-  };
-
-  // ============================================================
-  // UPLOAD FICHIER
-  // ============================================================
-
-  const handleFileUpload = async (file) => {
-    try {
-      const result = await uploadFile(file);
-      setSubmitMessage('Fichier uploadé avec succès!');
-      setTimeout(() => setSubmitMessage(''), 3000);
-      return result;
-
-    } catch (error) {
-      console.error(
-        "Erreur lors de l'upload :",
-        error
-      );
-
-      setSubmitMessage(
-        `Erreur lors de l'upload du fichier : ${
-          error.message
-        }`
-      );
-
-      throw error;
-    }
   };
 
   const sendSubmissionNotifications = async (reference) => {
@@ -362,46 +335,11 @@ function Allignement() {
         throw new Error('Sélectionnez et validez un terrain actif avant la soumission.');
       }
 
-      const normalize = (value) =>
-        String(value ?? "")
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .trim();
-
-      // Pièces déjà téléversées : on ne garde que celles qui ont une référence.
-      const documents = files
-        .filter((file) => file.object_name)
-        .map((file) => ({
-          type_document: file.type,
-          object_name: file.object_name,
-          original_name: file.original_name || file.name,
-          mime_type: file.mime_type || undefined,
-          size_bytes: file.size_bytes ?? undefined,
-        }));
-
-      const hasDocument = (type) =>
-        documents.some((document) => document.type_document === type);
-
-      if (!hasDocument("plan") || !hasDocument("certificat")) {
-        throw new Error(
-          "Le plan officiel et le certificat de situation juridique sont obligatoires."
-        );
-      }
-
-      const isTerrainTitre = normalize(selectedParcelle?.statut_foncier) === "titre";
-      if (isTerrainTitre && !hasDocument("propriete")) {
-        throw new Error(
-          "La pièce justifiant le droit de propriété est obligatoire pour un terrain titré."
-        );
-      }
-
       const alignmentData = {
         status_proprietaire: statutProprietaire || 'particulier',
         qualite_demandeur: qualiteDemandeur || 'proprietaire',
         nif: formData.nif || '000000000000',
         id_terrain: selectedParcelleId,
-        documents,
         nom_demandaire: qualiteDemandeur === 'mandataire' ? (formData.nom_demandaire || formData.nom2 || ' ') : (formData.nom || ' '),
         prenom_mandataire: qualiteDemandeur === 'mandataire' ? (formData.prenom_mandataire || formData.prenoms2 || ' ') : (formData.prenoms || ' '),
         cin_passeport_demandaire: qualiteDemandeur === 'mandataire' ? (formData.cin_passeport_demandaire || formData.cinPasseport2 || ' ') : (formData.cinPasseport || ' '),
@@ -448,7 +386,6 @@ function Allignement() {
       }).then(() => {
         setCurrentStep(1);
 
-        clearFiles();
         setSubmitMessage('');
         navigate('/alignement-list');
       }, 3000);
@@ -513,7 +450,7 @@ function Allignement() {
     { number: 2, title: 'Choix d\'implantation', active: false },
     { number: 3, title: 'Renseignement du Demandeur', active: false },
     { number: 4, title: 'Coordonnées du propriétaire', active: false },
-    { number: 5, title: 'Documents administratifs', active: false },
+    { number: 5, title: 'Documents du terrain', active: false },
     { number: 6, title: 'Récapitulatif & Paiement', active: false },
   ];
 
@@ -632,6 +569,7 @@ function Allignement() {
                     setSelectedTerrainId={setSelectedParcelleId}
                     selectedTerrain={selectedParcelle}
                     setSelectedTerrain={setSelectedParcelle}
+                    onTerrainDetailLoadingChange={setIsTerrainDetailLoading}
                   />
                 )}
 
@@ -671,14 +609,11 @@ function Allignement() {
                   />
                 )}
 
-                {/* ÉTAPE 5 — Documents administratifs */}
+                {/* ÉTAPE 5 — Documents déjà rattachés au terrain */}
                 {currentStep === 5 && (
                   <Step6Documents
-                    files={files}
-                    isUploadingFile={isUploadingFile}
-                    fileInputRef={fileInputRef}
-                    handleFileUpload={handleFileUpload}
-                    setFiles={setFiles}
+                    documents={selectedParcelle?.documents ?? []}
+                    isLoading={isTerrainDetailLoading}
                   />
                 )}
 
@@ -686,7 +621,7 @@ function Allignement() {
                 {currentStep === 6 && (
                   <Step7Recapitulatif
                     formData={formData}
-                    files={files}
+                    terrainDocuments={selectedParcelle?.documents ?? []}
                     statutTerrain={statutTerrain}
                     statutProprietaire={statutProprietaire}
                     qualiteDemandeur={qualiteDemandeur}
