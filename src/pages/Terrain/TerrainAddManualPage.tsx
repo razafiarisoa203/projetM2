@@ -91,17 +91,17 @@ const getErrorMessage = (error: unknown) => {
       };
       message?: string;
     };
+    const apiError = err.response?.data?.error;
+    if (apiError && typeof apiError === "object" && apiError.details?.length) {
+      return apiError.details
+        .map((detail) => `${detail.field ? `${detail.field}: ` : ""}${detail.issue ?? ""}`)
+        .join(", ");
+    }
     const apiMessage = err.response?.data?.message;
     if (Array.isArray(apiMessage)) return apiMessage.join(", ");
     if (typeof apiMessage === "string" && apiMessage.trim()) return apiMessage;
-    if (typeof err.response?.data?.error === "string" && err.response.data.error.trim()) return err.response.data.error;
-    if (typeof err.response?.data?.error === "object") {
-      const apiError = err.response.data.error;
-      if (apiError.details?.length) {
-        return apiError.details
-          .map((detail) => `${detail.field ? `${detail.field}: ` : ""}${detail.issue ?? ""}`)
-          .join(", ");
-      }
+    if (typeof apiError === "string" && apiError.trim()) return apiError;
+    if (apiError && typeof apiError === "object") {
       if (apiError.message?.trim()) return apiError.message;
     }
     if (typeof err.message === "string" && err.message.trim()) return err.message;
@@ -517,33 +517,27 @@ const TerrainAddManualPage = () => {
         }
       }
 
-      // 3) Terrain : id_terrain auto-incrémenté ; id_user injecté côté backend (JWT/gateway).
+      // 3) Le backend génère id_terrain et injecte id_user depuis l’identité authentifiée.
       payload.id_topo = idTopo;
-      let idTerrain = await terrainService.getNextTerrainId();
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        try {
-          const created = await terrainService.createTerrain({ ...payload, id_terrain: idTerrain });
-          const reference = String(getTerrainReference(created, idTerrain));
-
-          await notifyTerrainRegistration({
-            reference,
-            region: regions.find((r) => r.id === regionId)?.name ?? "",
-            district: districts.find((d) => d.id === districtId)?.name ?? "",
-            commune: communes.find((c) => c.id === communeId)?.name ?? "",
-            fokontany: fokontanys.find((f) => f.id === fokontanyId)?.name ?? "",
-            surface: String(Math.round(superficieValue)),
-            status_terrain: statusTerrain.trim(),
-          });
-
-          toast.success("Terrain enregistré avec succès.");
-          navigate("/terrain");
-          return;
-        } catch (error) {
-          const status = (error as { response?: { status?: number } })?.response?.status;
-          if (status !== 409 || attempt === 2) throw error;
-          idTerrain = incrementStringId(idTerrain);
-        }
+      const created = await terrainService.createTerrain(payload);
+      const createdReference = getTerrainReference(created, null);
+      if (createdReference == null) {
+        throw new Error("Le service terrain n’a pas retourné l’identifiant du terrain créé.");
       }
+
+      await notifyTerrainRegistration({
+        reference: String(createdReference),
+        region: regions.find((r) => r.id === regionId)?.name ?? "",
+        district: districts.find((d) => d.id === districtId)?.name ?? "",
+        commune: communes.find((c) => c.id === communeId)?.name ?? "",
+        fokontany: fokontanys.find((f) => f.id === fokontanyId)?.name ?? "",
+        surface: String(Math.round(superficieValue)),
+        status_terrain: statusTerrain.trim(),
+      });
+
+      toast.success("Terrain enregistré avec succès.");
+      navigate("/terrain");
+      return;
     } catch (error) {
       const message = getErrorMessage(error);
       setSubmitError(message);

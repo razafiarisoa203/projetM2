@@ -1,5 +1,4 @@
 import axiosConfig from "./axios.config";
-import { nextSequentialStringId } from "../../utils/stringIds";
 
 export interface TerrainDocumentInput {
   type_document: string;
@@ -21,7 +20,6 @@ export interface TerrainDocumentRecord {
 }
 
 export interface CreateTerrainPayload {
-  id_terrain: string;
   region_id: string;
   district_id: string;
   commune_id: string;
@@ -194,11 +192,6 @@ export const terrainService = {
       console.error("[terrainService] Erreur lors de l'aperçu de la pièce:", error);
       throw error;
     }
-  },
-
-  async getNextTerrainId(): Promise<string> {
-    const terrains = await this.getTerrains();
-    return nextSequentialStringId(terrains.map((terrain) => terrain.id_terrain));
   },
 
   async createTerrain(payload: NewTerrainPayload) {
