@@ -1,0 +1,260 @@
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useContext, useEffect } from "react";
+
+// Auth SSO
+import Callback from "../pages/Authentification/Callback";
+import RegisterComplete from "../pages/Authentification/RegisterComplete";
+
+// Pages principales
+import HomePage from "../pages/HomePage";
+import DashboardClient from "../pages/DashboardClient";
+import PaymentsPage from "../pages/PaymentsPage";
+import ProfilePage from "../pages/ProfilePage";
+import SettingsPage from "../pages/SettingsPage";
+
+// Alignement
+import Allignement from "../pages/Allignement";
+import AlignmentDetailsPage from "../pages/AlignmentDetailsPage";
+import AlignmentListPage from "../pages/AlignmentListPage";
+
+// Autres
+import PermisConstruction from "../components/PermisConstruction";
+import ConstructionListPage from "../pages/ConstructionListPage";
+import ConstructionDetailsPage from '../pages/ConstructionDetailsPage';
+import PermisRemblai from '../pages/PermisRemblai';
+import PrescriptionUrbanisme from '../pages/PrescriptionUrbanisme';
+
+// Terrain
+import TerrainListPage from '../pages/Terrain/TerrainListPage';
+import TerrainDetailPage from '../pages/Terrain/TerrainDetailPage';
+import TerrainAddManualPage from '../pages/Terrain/TerrainAddManualPage';
+import TerrainAddByReferencePage from '../pages/Terrain/TerrainAddByReferencePage';
+
+// Admin & Profile
+import AdminDashboard from "../pages/Admin/AdminDashboard";
+import UsersList from "../components/Users/UsersList";
+import RoleManagement from "../pages/RoleAppli/Role";
+
+// Route protégée (vérifie le JWT via /serviceauth/auth/verify-token)
+import PrivateRoute from "../components/auth/PrivateRoute";
+import AuthenticatedRoute from "../components/auth/AuthenticatedRoute";
+import ProfileRequiredRoute from "../components/auth/ProfileRequiredRoute";
+import { AuthContext } from "../context/AuthContext";
+import { getProfileCompletion } from "../utils/profileUtils";
+
+function ProfileVerificationLogger() {
+  const { pathname } = useLocation();
+  const { user } = useContext(AuthContext);
+
+  useEffect(() => {
+    const profileStatus = getProfileCompletion(user);
+
+    console.info("[Vérification profil]", {
+      page: pathname,
+      user_id: profileStatus.user_id,
+      id_citizen: profileStatus.id_citizen,
+      complete: profileStatus.complete,
+      champs_manquants: profileStatus.missingFields,
+    });
+  }, [pathname, user]);
+
+  return null;
+}
+
+function App() {
+  return (
+    <Router>
+      <ProfileVerificationLogger />
+      <Routes>
+        {/* Public */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/callback" element={<Callback />} />
+        <Route
+          path="/register-complete"
+          element={
+            <AuthenticatedRoute>
+              <RegisterComplete />
+            </AuthenticatedRoute>
+          }
+        />
+        <Route path="/permis" element={<PermisConstruction />} />
+
+        {/* Protected Routes */}
+        <Route
+            path="/dashboard"
+            element={
+              <ProfileRequiredRoute>
+                <DashboardClient />
+              </ProfileRequiredRoute>
+            }
+          />
+        <Route
+          path="/dashboard-client"
+          element={
+            <ProfileRequiredRoute>
+              <DashboardClient />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/paiements"
+          element={
+            <ProfileRequiredRoute>
+              <PaymentsPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/profil"
+          element={
+            <ProfileRequiredRoute>
+              <ProfilePage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/utilisateurs"
+          element={
+            <ProfileRequiredRoute>
+              <ProfilePage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/parametres"
+          element={
+            <ProfileRequiredRoute>
+              <SettingsPage />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Alignement */}
+        <Route
+          path="/alignement"
+          element={
+            <ProfileRequiredRoute>
+              <Allignement />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/alignement-list"
+          element={
+            <ProfileRequiredRoute>
+              <AlignmentListPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/alignment-details/:id"
+          element={
+            <ProfileRequiredRoute>
+              <AlignmentDetailsPage />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        <Route
+          path="/prescription-urbanisme"
+          element={
+            <ProfileRequiredRoute>
+              <PrescriptionUrbanisme />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Permis */}
+        <Route
+          path="/permis-list"
+          element={
+            <ProfileRequiredRoute>
+              <ConstructionListPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/permis-details/:id"
+          element={
+            <ProfileRequiredRoute>
+              <ConstructionDetailsPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/permis-remblai"
+          element={
+            <ProfileRequiredRoute>
+              <PermisRemblai />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Terrain */}
+        <Route
+          path="/terrain"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainListPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/terrain/ajouter"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainAddManualPage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/terrain/ajouter-reference"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainAddByReferencePage />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/terrain/:id_terrain"
+          element={
+            <ProfileRequiredRoute>
+              <TerrainDetailPage />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Admin */}
+        <Route
+          path="/admin-dashboard"
+          element={
+            <ProfileRequiredRoute>
+              <AdminDashboard />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <ProfileRequiredRoute>
+              <UsersList />
+            </ProfileRequiredRoute>
+          }
+        />
+        <Route
+          path="/RoleManagement"
+          element={
+            <ProfileRequiredRoute>
+              <RoleManagement />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Catch-all pour les routes inconnues */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Router>
+  );
+}
+
+export default App;

@@ -1,8 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark,.dark *));
 
-/* Styles de base */
 body {
   font-family: "Poppins", sans-serif;
   font-weight: 500;
@@ -13,52 +12,48 @@ body {
   transition: background-color 0.3s, color 0.3s;
 }
 
-/* Mode sombre */
 .dark {
   color-scheme: dark;
 }
 
 .dark body {
-  background-color: #0B1220; /* Bleu marine très sombre */
-  color: #FFFFFF; /* Texte principal */
+  background-color: #0B1220;
+  color: #FFFFFF;
 }
 
-/* Form elements en mode sombre */
 .dark input,
 .dark select,
 .dark textarea,
 .dark .form-input,
 .dark #objectifs,
 .dark #services {
-  background-color: #101A2E !important; /* Bleu profond */
-  border-color: #3BB6E0 !important; /* Accent turquoise */
+  background-color: #101A2E !important;
+  border-color: #3BB6E0 !important;
   color: #FFFFFF !important;
 }
 
 .dark input:focus,
 .dark select:focus,
 .dark textarea:focus {
-  border-color: #3BB6E0; /* Accent focus */
+  border-color: #3BB6E0;
   box-shadow: 0 0 0 3px rgba(59, 182, 224, 0.35);
 }
 
-/* Cartes en mode sombre */
 .dark .card,
 .dark .bg-white {
-  background-color: #101A2E !important; /* Bleu profond */
+  background-color: #101A2E !important;
   color: #FFFFFF;
-  border: 1px solid #162237; /* Bleu nuit subtil */
+  border: 1px solid #162237;
 }
 
-/* Texte en mode sombre */
-.dark h1,
-.dark h2,
-.dark h3,
-.dark h4,
-.dark h5,
-.dark h6,
-.dark p,
-.dark div {
+:where(.dark) h1,
+:where(.dark) h2,
+:where(.dark) h3,
+:where(.dark) h4,
+:where(.dark) h5,
+:where(.dark) h6,
+:where(.dark) p,
+:where(.dark) div {
   color: #FFFFFF;
 }
 
@@ -66,16 +61,14 @@ body {
   color: #B4C0D0 !important;
 }
 
-/* Liens en mode sombre */
-.dark a {
-  color: whitesmoke; /* Accent turquoise */
+:where(.dark) a {
+  color: whitesmoke;
 }
 
-.dark a:hover {
-  color: #2BAE76; /* Accent vert au survol */
+:where(.dark) a:hover {
+  color: #2BAE76;
 }
 
-/* Scroll */
 html {
   scroll-behavior: smooth;
 }
@@ -88,4 +81,9 @@ html {
 }
 .react-select__menu {
   @apply z-50;
+}
+
+.territory-outside-mask {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
