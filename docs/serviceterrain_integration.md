@@ -24,18 +24,20 @@ Toutes les routes ci-dessous sont **relatives à la base URL**. Ne pas ajouter u
 
 | Méthode | Route | Description | Succès |
 |---|---|---|---|
-| `GET` | `/terrains` | Liste paginée (terrains de l'utilisateur connecté) | `200` |
+| `GET` | `/terrains` | Liste paginée (terrains de l'utilisateur) | `200` |
 | `GET` | `/terrains/all` | Liste paginée de tous les terrains (backoffice) | `200` |
+| `GET` | `/terrains/commune/:communeId` | Liste paginée des terrains d'une commune (interservice) | `200` |
+| `GET` | `/terrain/commune/:communeId/:id_user` | Liste paginée de la commune pour un profil authentifié | `200` |
 | `POST` | `/terrains` | Créer un terrain | `201` |
-| `GET` | `/terrains/:id_terrain` | Détail (`:id_terrain` chaîne) | `200` |
+| `GET` | `/terrains/:id_terrain` | Détail (`:id_terrain` entier) | `200` |
 | `PATCH` | `/terrains/:id_terrain` | Mise à jour partielle | `200` |
 | `DELETE` | `/terrains/:id_terrain` | Suppression | `200` |
-| `DELETE` | `/terrains` | Supprimer tous les terrains (backoffice) | `200` |
-| `GET` | `/terrains/:id_terrain/documents` | Lister les pièces justificatives | `200` |
-| `POST` | `/terrains/:id_terrain/documents` | Ajouter une pièce justificative | `201` |
+| `GET` | `/terrains/:id_terrain/documents` | Lister les pièces | `200` |
+| `POST` | `/terrains/:id_terrain/documents` | Ajouter une pièce | `201` |
 | `DELETE` | `/terrains/:id_terrain/documents/:id_document` | Supprimer une pièce | `200` |
-| `GET` | `/terrains/:id_terrain/documents/:id_document/download` | Télécharger une pièce (proxy upload) | `200` |
+| `GET` | `/terrains/:id_terrain/documents/:id_document/download` | Télécharger une pièce | `200` |
 | `GET` | `/terrains/:id_terrain/documents/:id_document/preview` | Aperçu protégé d’une pièce | `200` |
+| `DELETE` | `/terrains` | Supprimer tous les terrains (backoffice) | `200` |
 | `GET` | `/health` | Health check | `200` |
 
 ### Dépendances externes
@@ -47,11 +49,28 @@ Le service valide les références à la création et à la mise à jour. Côté
 | Service Territoire | `https://gateway.tsirylab.com/serviceterritoire-v2` | Commune, région, district, fokontany ; fournit aussi les libellés affichés dans les réponses |
 | Service Topographie | `http://localhost:3003/servicetopographie` | Vérifie `id_topo` via `GET /topos/:id` |
 | Service Domaine | `http://localhost:3002/servicedomaine` | Vérifie `id_domaine` via `GET /domaines/:id` |
-| Service Upload | `UPLOAD_URL` (ex. `http://localhost:5012/serviceupload` en local) | Stocke les binaires des pièces jointes, proxy de téléchargement et aperçu |
+| Service Upload | `UPLOAD_URL` (ex. `http://localhost:5012/serviceupload` en local) | Stocke et sert les binaires des pièces |
 
 Si une URL d’un service externe nécessaire aux références de terrain n’est pas configurée ou si ce service est injoignable, le terrain renvoie `502 BAD_GATEWAY`.
 
-Pour le téléchargement et l’aperçu en production, configurer `UPLOAD_URL` dans l’environnement de `serviceterrain` vers l’adresse du service upload joignable depuis ce service (par exemple `http://serviceupload:5012/serviceupload` sur un réseau Docker). Ne pas laisser `localhost` si upload et terrain tournent dans des conteneurs distincts : `localhost` désignerait le conteneur terrain et produirait une erreur `502`. L’aperçu intégré accepte les PDF, PNG, JPEG, GIF et WEBP; les autres formats restent téléchargeables.
+`UPLOAD_URL` doit être configurée dans l’environnement de `serviceterrain` et pointer vers une adresse **joignable depuis le processus/container terrain**, terminant par `/serviceupload`. En réseau Docker, utiliser le nom DNS du service (ex. `http://serviceupload:5012/serviceupload`), pas `localhost` sauf si les deux services partagent réellement le même hôte réseau. Si cette variable manque, le téléchargement/aperçu renvoie `503 SERVICE_UNAVAILABLE`; si le service upload ne répond pas, l’erreur est journalisée et remontée comme `503` ou `502` selon le cas. L’aperçu intégré accepte les PDF, PNG, JPEG, GIF et WEBP; les autres formats doivent être téléchargés.
+
+La protection `x-api-key` générale est désactivée par défaut. Pour la route `GET /terrains/commune/:communeId`, `API_KEYS_SERVICETERRAIN` est facultative : si une ou plusieurs clés (au moins 32 caractères) sont configurées, l'appelant doit envoyer une valeur correspondante dans `x-api-key`; si aucune clé n'est configurée, la route accepte l'appel sans clé. `servicealignement` envoie `TERRAIN_SERVICE_API_KEY` lorsqu'elle est définie. Plusieurs clés séparées par des virgules sont permises pour leur rotation.
+
+La route `GET /terrain/commune/:communeId/:id_user` est destinée au frontend MATAC Commune. Elle exige le Bearer de la session, vérifie le profil avec `AUTH_PROFILE_URL`, puis compare `id_user` et `communeId` aux valeurs du profil. Elle ne demande pas de clé interservice au navigateur. Configurer `AUTH_PROFILE_URL` dans l’environnement de `serviceterrain`.
+
+```http
+GET /serviceterrain/terrain/commune/524448990000/{id_user}?limit=100&page=1
+Authorization: Bearer <JWT>
+```
+
+Exemple d'appel interservice, effectué par `servicealignement` après vérification du profil courant :
+
+```http
+GET /serviceterrain/terrains/commune/524448990000?page=1&limit=100
+x-api-key: <clé interservice>
+Accept: application/json
+```
 
 ### En-têtes et CORS
 
@@ -60,10 +79,12 @@ Pour le téléchargement et l’aperçu en production, configurer `UPLOAD_URL` d
 | `Content-Type: application/json` | Obligatoire sur `POST` / `PATCH` |
 | `X-Request-Id: <id>` | Optionnel en entrée (8–128 caractères `[A-Za-z0-9._:-]`), sinon UUID v4 ; **toujours renvoyé** en réponse |
 | `Accept: application/json` | Recommandé |
+| `Authorization: Bearer <JWT>` | À transmettre sur les routes utilisateur ; le service lit l'identité du jeton, sans `x-user-id` |
+| `x-api-key: <clé>` | Requis pour `GET /terrains/commune/:communeId` et pour les autres routes si `INTERSERVICE_API_KEY_ENABLED=true` |
 
-CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`, en-têtes `Content-Type, Accept, Authorization, X-Requested-With`, `credentials: true`, préflight `OPTIONS` en `204` (max-age `600`).
+CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`, en-têtes `Content-Type, Accept, Authorization, X-Requested-With, X-Api-Key`, `credentials: true`, préflight `OPTIONS` en `204` (max-age `600`).
 
-> Le frontend envoie `Authorization: Bearer <JWT>` au gateway. La gateway transmet l’identité authentifiée via `x-user-id`. Ne pas fabriquer cet en-tête côté navigateur et ne pas envoyer `id_user` dans la création : le serveur l’assigne à partir de l’identité authentifiée.
+> Ne pas envoyer `x-user-id` et ne pas inclure `id_user` dans le corps. La route communale frontend vérifie le Bearer via le profil; la route interservice `/terrains/commune/:communeId` utilise `x-api-key`.
 
 ---
 
@@ -75,7 +96,8 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
 {
   "status": "success",
   "data": {
-    "id_terrain": "1A",
+    "id_terrain": 1,
+    "id_user": "3233c1a4-9a99-4134-819d-9db2ad2bf3fd",
     "region_id": "524400000000",
     "district_id": "524490000000",
     "commune_id": "524490220000",
@@ -100,6 +122,7 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
     "documents": [
       {
         "id_document": 1,
+        "id_terrain": 1,
         "type_document": "plan_situation",
         "object_name": "terrains/user-1/1710000000000-uuid.pdf",
         "original_name": "plan-situation.pdf",
@@ -122,10 +145,11 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
 **Points importants**
 
 - Les six champs descriptifs (`designation_terrain`, `localisation_adresse`, `type_terrain`, `nature_terrain`, `statut_foncier`, `usage_actuel`) sont **optionnels et nullable** (`null` si non renseignés). Prévoir un tiret `—` dans les tableaux.
+- `id_user` identifie le propriétaire du terrain. Il est **renseigné automatiquement** à la création à partir du `user_id`/`sub` du JWT. Il ne doit **pas** être envoyé dans le corps de la requête.
+- `documents` est la liste des pièces justificatives rattachées (`TerrainDocument`). Le détail (`GET /terrains/:id_terrain`) et la réponse de création l’incluent ; les listes paginées ne le renvoient pas.
+- `created_at` et `updated_at` sont exposés en JSON ; `size_bytes` d’une pièce est sérialisé en chaîne (colonne `bigint`).
+- Toutes les listes sont **scopées à l'utilisateur connecté** : `GET /terrains` ne renvoie que ses terrains. `GET /terrains/all` est l'exception backoffice : il renvoie les terrains de **tous** les utilisateurs, avec la même pagination et le même enrichissement. `GET /terrains/:id_terrain` reste lisible par identifiant (backoffice communal, services internes). `PATCH` et `DELETE` sont limités au propriétaire (sinon `404`), sauf `DELETE /terrains` (backoffice).
 - `status_terrain` vaut `"ACTIF"` par défaut à la création.
-- `id_user` identifie le propriétaire du terrain. Le champ apparaît dans le schéma Swagger de création à titre informatif/compatibilité, mais toute valeur envoyée est **ignorée** : le backend le renseigne à partir de l'en-tête `x-user-id` injecté par la gateway (repli sur le `user_id`/`sub` du JWT). Le frontend devrait l'omettre du corps.
-- Toutes les listes sont **scopées à l'utilisateur connecté** : `GET /terrains` ne renvoie que ses terrains. `GET /terrains/all` est l'exception backoffice : il renvoie les terrains de **tous** les utilisateurs, avec la même pagination et le même enrichissement. `GET /terrains/:id_terrain` reste lisible par identifiant (backoffice communal, services internes). `PATCH` et `DELETE /terrains/:id_terrain` sont limités au propriétaire (sinon `404`), sauf `DELETE /terrains` (backoffice).
-- `documents` est la liste des pièces justificatives rattachées (tableau de `TerrainDocument`, voir §4). Le détail (`GET /terrains/:id_terrain`) et la réponse de création l'incluent ; les listes paginées ne le renvoient pas.
 - Les cinq champs `region`, `district`, `commune`, `fokontany`, `fokontanys` ne sont **pas stockés** : ils sont enrichis à partir du service Territoire à chaque lecture (`GET` liste et détail, et après `POST`/`PATCH`).
 - `region`, `district`, `commune`, `fokontany` sont des libellés (`string | null`). `fokontanys` est la liste des fokontany de la commune (tableau d’objets `{ formatted_id, name, ... }`) : l’utiliser pour alimenter un `<select>` sans appel supplémentaire.
 - Si le service Territoire est momentanément indisponible lors d’un `GET`, la lecture échoue en `502 BAD_GATEWAY` : prévoir un état « données partiellement indisponibles ».
@@ -302,7 +326,7 @@ const response = await fetch(`${BASE}/terrains?${params}`);
 
 ### `GET /terrains` — liste paginée
 
-Aucun paramètre requis. Voir §2 et §3. Chaque élément est enrichi via le service Territoire (les réponses commune sont mises en cache 10 minutes côté serveur ; les erreurs ne sont pas mises en cache). **La liste est scopée à l'utilisateur connecté** : seuls les terrains dont `id_user` correspond à l'utilisateur sont renvoyés.
+Aucun paramètre requis. Voir §2 et §3. Chaque élément est enrichi via le service Territoire (les réponses commune sont mises en cache 10 minutes côté serveur ; les erreurs ne sont pas mises en cache).
 
 ```bash
 curl "http://localhost:3004/serviceterrain/terrains?search=Ankeniheny&sortBy=designation_terrain&sortOrder=DESC&limit=10&page=1" \
@@ -324,7 +348,6 @@ curl "http://localhost:3004/serviceterrain/terrains/all?sortBy=id_terrain&sortOr
 
 | Champ | Type JSON | Validation | Exemple | Rôle |
 |---|---|---|---|---|
-| `id_terrain` | string | `IsString`, `IsNotEmpty`, unique | `"1A"` | Clé primaire, saisie manuellement |
 | `region_id` | string | `IsString`, `IsNotEmpty` | `"524400000000"` | Doit correspondre à la région de la commune |
 | `district_id` | string | `IsString`, `IsNotEmpty` | `"524490000000"` | Doit correspondre au district de la commune |
 | `commune_id` | string | `IsString`, `IsNotEmpty` | `"524490220000"` | Doit exister dans le service Territoire |
@@ -333,7 +356,7 @@ curl "http://localhost:3004/serviceterrain/terrains/all?sortBy=id_terrain&sortOr
 | `id_domaine` | string | `IsString`, `IsNotEmpty` | `"1A"` | Doit exister dans le service Domaine |
 
 > Bien que `fokontany_id` soit nullable en base (`null` possible sur des données historiques), il est **requis** dans le DTO de création : le champ doit être envoyé.
-> Envoyer les chaînes comme chaînes JSON (`"designation_terrain": "Parcelle A"`), jamais comme `{}`. Omettre les champs optionnels vides et remplacer les valeurs d’exemple `"string"` par de vrais identifiants issus des services de référence.
+> Les valeurs de type chaîne doivent être envoyées comme chaînes JSON (`"designation_terrain": "Parcelle A"`). Ne pas envoyer `{}` ni les exemples littéraux `"string"` ; omettre les champs optionnels non renseignés.
 
 #### Champs optionnels
 
@@ -346,11 +369,13 @@ curl "http://localhost:3004/serviceterrain/terrains/all?sortBy=id_terrain&sortOr
 | `nature_terrain` | enum | **`Terrain nu`** ou **`Bâti`** | `IsIn(['Terrain nu','Bâti'])` |
 | `statut_foncier` | enum | **`Titré`**, **`cadastré`**, **`certifié`**, **`non titré`** | `IsIn([...])` |
 | `usage_actuel` | string | `Habitation`, `agriculture`, `commerce`, `industrie`, etc. | `IsString`, `IsOptional` : **texte libre**, la liste Swagger est indicative et non bloquante |
-| `documents` | `TerrainDocumentInput[]` | `[{ "type_document": "plan_situation", "object_name": "…" }]` | `@ValidateNested` : binaires **déjà téléversés** via `serviceupload` |
+| `documents` | tableau d’objets | Voir exemple ci-dessous | Documents déjà téléversés ; enregistrés dans la même transaction que le terrain |
 
-#### Pièces jointes à la création
+> Respecter la **casse exacte** des trois enums bloquants (`Urbain`, `Terrain nu`, `Titré`, …). Une valeur hors liste est rejetée en `400 VALIDATION_ERROR` avec le champ concerné dans `details`. `usage_actuel`, lui, accepte n’importe quelle chaîne.
 
-`documents[]` permet de rattacher les pièces justificatives en une seule requête. Les binaires sont d'abord téléversés dans `serviceupload`, puis leur référence `object_name` est envoyée.
+`id_terrain` est généré automatiquement par la base et ne doit pas être envoyé. Le pipe global applique `whitelist: true` + `forbidNonWhitelisted: true` : toute clé inconnue (ex. `id_terrain` ou `region` au lieu de `region_id`) est rejetée.
+
+Chaque élément de `documents` doit contenir `type_document` (enum : `plan_situation`, `plan_parcellaire`, `titre_foncier`, `certificat_situation_juridique`, `pv_bornage`, `plan_topographique`, `photographie`, `autre`) et `object_name` (référence exacte renvoyée par `serviceupload`). `original_name`, `mime_type` et `size_bytes` sont optionnels. Le DTO NestJS accepte explicitement ce champ ; si la gateway répond que `documents` est une propriété inconnue, l’instance exécutée n’est pas à la version de ce contrat.
 
 | Champ | Type | Obligatoire | Description |
 |---|---|---|---|
@@ -362,10 +387,6 @@ curl "http://localhost:3004/serviceterrain/terrains/all?sortBy=id_terrain&sortOr
 
 La création est **transactionnelle** : le terrain et ses `documents` sont enregistrés ensemble, ou pas du tout. `uploaded_by` est renseigné automatiquement avec l'utilisateur connecté.
 
-> Respecter la **casse exacte** des trois enums bloquants (`Urbain`, `Terrain nu`, `Titré`, …). Une valeur hors liste est rejetée en `400 VALIDATION_ERROR` avec le champ concerné dans `details`. `usage_actuel`, lui, accepte n’importe quelle chaîne.
-
-Le pipe global applique `whitelist: true` + `forbidNonWhitelisted: true` : toute clé inconnue (ex. `region` au lieu de `region_id`) est rejetée.
-
 #### Vérification des références
 
 À la création, le service vérifie **en parallèle** :
@@ -374,7 +395,7 @@ Le pipe global applique `whitelist: true` + `forbidNonWhitelisted: true` : toute
 2. `GET {TOPO_URL}/topos/{id_topo}` → le topo doit exister.
 3. `GET {DOMAINE_URL}/domaines/{id_domaine}` → le domaine doit exister.
 
-Avant la requête, MATAC téléverse chaque fichier auprès de `serviceupload` et place son `object_name` retourné dans `documents[]`. Les valeurs ci-dessous sont des exemples de forme : les IDs administratifs, `id_topo`, `id_domaine` et `object_name` doivent exister réellement dans leurs services respectifs.
+Avant la requête, téléverser les binaires dans `serviceupload` et utiliser la valeur exacte `object_name` retournée. Les identifiants de région/commune/fokontany, `id_topo` et `id_domaine` doivent être des références réelles existant dans les services concernés.
 
 ```bash
 curl -X POST https://gateway.tsirylab.com/serviceterrain/terrains \
@@ -382,7 +403,6 @@ curl -X POST https://gateway.tsirylab.com/serviceterrain/terrains \
   -H 'Accept: application/json' \
   -H 'Content-Type: application/json' \
   -d '{
-    "id_terrain": "1A",
     "region_id": "524400000000",
     "district_id": "524490000000",
     "commune_id": "524490220000",
@@ -407,25 +427,27 @@ curl -X POST https://gateway.tsirylab.com/serviceterrain/terrains \
   }'
 ```
 
-Réponse `201` : enveloppe avec `data` = terrain enrichi (cf. §2) **incluant `documents`**. Si `400 VALIDATION_ERROR` indique `documents: property documents should not exist`, la version de `serviceterrain` derrière le gateway est ancienne ou mal routée ; la version documentée accepte ce champ et l’enregistre dans la transaction de création. Vérifier la version déployée et `/serviceterrain/docs-json` avant de réessayer. Autres erreurs possibles : `400 BAD_REQUEST` (incohérence région/district), `404 NOT_FOUND` (commune, fokontany, topo ou domaine inexistant), `409 CONFLICT` / `CONFLICT_ERROR` (`id_terrain` existant), `502 BAD_GATEWAY` (service externe indisponible).
+Réponse `201` : enveloppe avec `data` = terrain enrichi (cf. §2), avec `id_terrain` généré automatiquement, propriétaire attribué depuis l’identité gateway, pièces incluses. La création du terrain et de ses métadonnées `documents` est transactionnelle ; téléversement binaire doit avoir réussi auparavant.
+
+`400 VALIDATION_ERROR` contenant `documents: property documents should not exist` signifie que l’instance servie par le gateway n’exécute pas la version du DTO documentée ici. Redéployer/reconstruire `serviceterrain` depuis cette version puis vérifier `POST /serviceterrain/docs-json` ou Swagger avant de réessayer. Réponses métier possibles : `400 BAD_REQUEST` (incohérence région/district), `404 NOT_FOUND` (commune, fokontany, topo ou domaine inexistant), `502 BAD_GATEWAY` (service externe indisponible).
 
 ### `GET /terrains/:id_terrain` — détail
 
-`:id_terrain` est une **chaîne** : `/terrains/1A`. Utiliser `encodeURIComponent()` pour les identifiants contenant des caractères spéciaux. Réponses : `200` (terrain enrichi), `404 NOT_FOUND`, `502 BAD_GATEWAY`.
+`:id_terrain` est un **entier** auto-généré, par exemple `/terrains/1`. Réponses : `200` (terrain enrichi), `400` (identifiant non entier), `404 NOT_FOUND`, `502 BAD_GATEWAY`.
 
 ### `PATCH /terrains/:id_terrain` — mise à jour partielle
 
-`UpdateTerrainDto = PartialType(OmitType(CreateTerrainDto, ['id_terrain']))` : tous les champs de `POST` sauf `id_terrain` sont acceptés, chacun optionnel. **La clé primaire n’est pas modifiable** : l’envoyer donne `400 VALIDATION_ERROR`.
+Le DTO de mise à jour accepte les champs métier modifiables de `POST`, chacun optionnel. `id_terrain` est généré par la base et ne peut pas être modifié ; l’envoyer donne `400 VALIDATION_ERROR`.
 
 Le service reconstruit la référence complète en combinant les valeurs fournies et les valeurs existantes, puis **rejoue toutes les vérifications externes**. Modifier `commune_id` exige donc des `region_id` / `district_id` / `fokontany_id` cohérents avec la nouvelle commune.
 
 ```bash
-curl -X PATCH http://localhost:3004/serviceterrain/terrains/1A \
+curl -X PATCH http://localhost:3004/serviceterrain/terrains/1 \
   -H 'Content-Type: application/json' \
   -d '{"designation_terrain":"Nouvelle désignation","statut_foncier":"cadastré"}'
 ```
 
-Réponses : `200` (terrain enrichi), `400 VALIDATION_ERROR`, `400 BAD_REQUEST`, `404 NOT_FOUND`, `409 CONFLICT_ERROR`, `502 BAD_GATEWAY`.
+Réponses : `200` (terrain enrichi), `400 VALIDATION_ERROR`, `400 BAD_REQUEST`, `404 NOT_FOUND`, `502 BAD_GATEWAY`.
 
 ### `DELETE /terrains/:id_terrain` — suppression
 
@@ -434,13 +456,13 @@ Réponses : `200` (terrain enrichi), `400 VALIDATION_ERROR`, `400 BAD_REQUEST`, 
   "status": "success",
   "data": {
     "message": "Terrain supprimé avec succès",
-    "id_terrain": "1A"
+    "id_terrain": 1
   },
   "meta": { "timestamp": "…Z", "request_id": "…" }
 }
 ```
 
-Réponses : `200`, `404 NOT_FOUND`. La suppression ne contacte pas les services externes. Les pièces jointes du terrain sont supprimées de la base ; les binaires correspondants sont retirés de `serviceupload` en **best-effort**.
+Réponses : `200`, `404 NOT_FOUND`. La suppression retire aussi les métadonnées `terrain_document` du terrain et supprime les binaires correspondants dans `serviceupload` en **best-effort** (une indisponibilité du service upload n’empêche pas la suppression en base).
 
 ### `DELETE /terrains` — suppression globale (backoffice)
 
@@ -451,11 +473,13 @@ Supprime **tous les terrains de la base**, sans filtre `id_user`. Opération irr
   "status": "success",
   "data": {
     "message": "Tous les terrains ont été supprimés avec succès",
-    "deleted": 42
+    "deleted": 8
   },
   "meta": { "timestamp": "…Z", "request_id": "…" }
 }
 ```
+
+`deleted` contient le nombre de lignes supprimées. Réponse `200`, même si la table est déjà vide (`deleted: 0`).
 
 ### `GET /terrains/:id_terrain/documents` — lister les pièces
 
@@ -467,7 +491,7 @@ Renvoie les `TerrainDocument` du terrain, triés par `created_at` décroissant. 
   "data": [
     {
       "id_document": 1,
-      "id_terrain": "1A",
+      "id_terrain": 1,
       "type_document": "plan_situation",
       "object_name": "terrains/user-1/1710000000000-uuid.pdf",
       "original_name": "plan-situation.pdf",
@@ -495,6 +519,10 @@ Supprime la métadonnée puis le binaire `object_name` dans `serviceupload` (bes
 
 Proxy vers `serviceupload` avec contrôle de propriété du terrain. Réponse binaire avec `Content-Type`, `Content-Length` et `Content-Disposition: attachment`. Réponses : `200`, `404 NOT_FOUND`, `502 BAD_GATEWAY` / `503 SERVICE_UNAVAILABLE`.
 
+### `GET /terrains/:id_terrain/documents/:id_document/preview` — aperçu
+
+Comme le téléchargement, mais renvoie le binaire avec `Content-Disposition: inline` pour un affichage intégré. Formats acceptés : PDF, PNG, JPEG, GIF, WEBP.
+
 ### `GET /health`
 
 ```json
@@ -521,7 +549,6 @@ Proxy vers `serviceupload` avec contrôle de propriété du terrain. Réponse bi
 | 404 | `NOT_FOUND` | Terrain, commune, fokontany, topo ou domaine introuvable |
 | 404 | `ENTITY_NOT_FOUND` | Entité introuvable via TypeORM |
 | 405 | `METHOD_NOT_ALLOWED` | Méthode HTTP non supportée |
-| 409 | `CONFLICT` | `id_terrain` déjà utilisé (vérification explicite du service) |
 | 409 | `CONFLICT_ERROR` | Violation d’unicité PostgreSQL (`23505`) |
 | 413 | `PAYLOAD_TOO_LARGE` | Corps trop volumineux |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` incorrect |
@@ -612,38 +639,8 @@ export interface TerritoryItem {
   [key: string]: unknown;
 }
 
-export interface TerrainDocument {
-  id_document: number;
-  id_terrain: string;
-  type_document: TerrainDocumentType;
-  object_name: string;
-  original_name: string | null;
-  mime_type: string | null;
-  size_bytes: string | null;
-  uploaded_by: string | null;
-  created_at: string;
-}
-
-export interface TerrainDocumentInput {
-  type_document: TerrainDocumentType;
-  object_name: string;
-  original_name?: string;
-  mime_type?: string;
-  size_bytes?: number;
-}
-
-export type TerrainDocumentType =
-  | 'plan_situation'
-  | 'plan_parcellaire'
-  | 'titre_foncier'
-  | 'certificat_situation_juridique'
-  | 'pv_bornage'
-  | 'plan_topographique'
-  | 'photographie'
-  | 'autre';
-
 export interface Terrain {
-  id_terrain: string;
+  id_terrain: number;
   id_user: string | null;
   region_id: string;
   district_id: string;
@@ -658,9 +655,6 @@ export interface Terrain {
   nature_terrain: NatureTerrain | null;
   statut_foncier: StatutFoncier | null;
   usage_actuel: string | null;
-  created_at: string;
-  updated_at: string;
-  documents?: TerrainDocument[];
   // Champs enrichis (non stockés, calculés depuis le service Territoire)
   region: string | null;
   district: string | null;
@@ -671,7 +665,6 @@ export interface Terrain {
 
 export type CreateTerrainDto = Pick<
   Terrain,
-  | 'id_terrain'
   | 'region_id'
   | 'district_id'
   | 'commune_id'
@@ -690,11 +683,9 @@ export type CreateTerrainDto = Pick<
       | 'statut_foncier'
       | 'usage_actuel'
     >
-  > & {
-    documents?: TerrainDocumentInput[];
-  };
+  >;
 
-export type UpdateTerrainDto = Omit<Partial<CreateTerrainDto>, 'id_terrain'>;
+export type UpdateTerrainDto = Partial<CreateTerrainDto>;
 
 export const TERRAIN_SORT_FIELDS = [
   'id_terrain', 'region_id', 'district_id', 'commune_id', 'fokontany_id',
@@ -778,18 +769,18 @@ export const terrainApi = {
     fetch(`${BASE}/terrains?${buildTerrainQuery(params)}`).then(
       (r) => r.json() as Promise<ApiList<Terrain>>,
     ),
-  get: (id: string) =>
-    envelope<Terrain>(`/terrains/${encodeURIComponent(id)}`),
+  get: (id: number) =>
+    envelope<Terrain>(`/terrains/${id}`),
   create: (dto: CreateTerrainDto) =>
     envelope<Terrain>('/terrains', { method: 'POST', body: JSON.stringify(dto) }),
-  update: (id: string, dto: UpdateTerrainDto) =>
-    envelope<Terrain>(`/terrains/${encodeURIComponent(id)}`, {
+  update: (id: number, dto: UpdateTerrainDto) =>
+    envelope<Terrain>(`/terrains/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(dto),
     }),
-  remove: (id: string) =>
-    envelope<{ message: string; id_terrain: string }>(
-      `/terrains/${encodeURIComponent(id)}`,
+  remove: (id: number) =>
+    envelope<{ message: string; id_terrain: number }>(
+      `/terrains/${id}`,
       { method: 'DELETE' },
     ),
 };
@@ -808,7 +799,7 @@ export function useTerrains(params: TerrainListParams) {
   });
 }
 
-export function useTerrain(id: string | undefined) {
+export function useTerrain(id: number | undefined) {
   return useQuery({
     queryKey: ['terrain', id],
     queryFn: () => terrainApi.get(id!),
@@ -819,7 +810,7 @@ export function useTerrain(id: string | undefined) {
 export function useSaveTerrain() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, dto }: { id?: string; dto: CreateTerrainDto | UpdateTerrainDto }) =>
+    mutationFn: ({ id, dto }: { id?: number; dto: CreateTerrainDto | UpdateTerrainDto }) =>
       id === undefined
         ? terrainApi.create(dto as CreateTerrainDto)
         : terrainApi.update(id, dto),
@@ -864,8 +855,8 @@ try {
       setBanner('Service de référence indisponible, réessayez plus tard.');
     } else if (error.code === 'BAD_REQUEST') {
       setBanner('Vérifiez la cohérence région / district / commune.');
-    } else if (error.code === 'CONFLICT' || error.code === 'CONFLICT_ERROR') {
-      setFieldErrors({ id_terrain: 'Cet identifiant existe déjà.' });
+    } else if (error.code === 'CONFLICT_ERROR') {
+      setBanner('Un conflit de données empêche la création du terrain.');
     }
     journaliser(error.requestId);
   }
@@ -901,6 +892,6 @@ const fokontanys = terrain?.fokontanys ?? [];
 - [ ] Pré-remplir région/district depuis la commune, et alimenter le `<select>` de fokontany via `fokontanys`.
 - [ ] Ne pas envoyer `id_terrain` dans un `PATCH` (champ interdit) ni les champs enrichis (`region`, `district`, `commune`, `fokontany`, `fokontanys`) dans un corps.
 - [ ] Mapper `error.details` sur les champs du formulaire ; traiter `502` et `BAD_REQUEST` séparément.
-- [ ] Encoder l’`id_terrain` avec `encodeURIComponent()` dans les URL.
+- [ ] Utiliser l’`id_terrain` numérique retourné par l’API dans les URL.
 - [ ] Tracer `meta.request_id` (et le header `X-Request-Id`) dans les logs frontend.
 - [ ] Prévoir un état « liste vide » distinct d’un état d’erreur (200 + `data: []`).
