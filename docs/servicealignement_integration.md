@@ -145,9 +145,12 @@ Utiliser l’une des valeurs de statut indiquées ci-dessus.
 
 ```http
 GET /servicealignement/alignment/commune/140104670000?status=Reçus&page=1&limit=10
+GET /servicealignement/alignment/commune/140104670000/{user_id}?status=Reçus&page=1&limit=10
 ```
 
 `status` est facultatif. Le service recherche les terrains correspondant à la commune auprès du service terrain, puis renvoie les alignements associés. Si le frontend n’a pas besoin du filtre de statut, il peut l’omettre.
+
+La variante avec `{user_id}` est celle utilisée par MATAC Commune : `user_id` doit être la valeur renvoyée par `GET /serviceauth/auth/profile` et le backend la compare au profil correspondant au Bearer. Sans jeton valide, l’API répond `401`.
 
 ### Lire un alignement par ID
 
@@ -196,7 +199,7 @@ Les champs `id_cert_sit_jur` et `id_plan_off` sont **dépréciés** (compatibili
   "status_proprietaire": "Propriétaire",
   "qualite_demandeur": "Demandeur principal",
   "nif": "12345678901",
-  "id_terrain": "140104670000",
+  "id_terrain": "1",
   "nom_demandaire": "Moana",
   "prenom_mandataire": "Faly",
   "cin_passeport_demandaire": "101251007007",

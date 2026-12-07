@@ -4,6 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from '../components/Sidebar';
 import HeaderDashboard from '../components/HeaderDashboard';
 import { alignmentService } from '../services/api/alignmentService';
+import { terrainService, type TerrainRecord } from '../services/api/terrainService';
 import { downloadPvAndCroquis } from '../utils/alignement/clientDownload';
 import axiosConfig from '../services/api/axios.config';
 import { DEFAULT_COMMUNE_GRIDS } from '../services/tariffs/defaultCommuneGrids';
@@ -30,6 +31,7 @@ const AlignmentDetailsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [alignment, setAlignment] = useState(null);
+  const [terrain, setTerrain] = useState<TerrainRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState('general');
@@ -45,11 +47,11 @@ const AlignmentDetailsPage = () => {
     async function loadCalculation() {
       try {
         const res = await axiosConfig.post('/api/tariffs/calculate/', {
-          communeId: alignment.commune_id || '101',
+          communeId: terrain?.commune_id || '101',
           serviceCode: 'ALIGNEMENT',
           preRequestId: String(alignment.id_align || id || ''),
           inputs: {
-            surfaceTerrain: Number(alignment.terrain?.superficie || 0),
+            surfaceTerrain: Number(terrain?.superficie || 0),
             longueurLineaire: 0,
           },
         });
@@ -67,7 +69,7 @@ const AlignmentDetailsPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [alignment, id]);
+  }, [alignment, terrain, id]);
 
   const officialSnapshot = useMemo(() => {
     if (backendSnapshot) return backendSnapshot;
@@ -80,11 +82,11 @@ const AlignmentDetailsPage = () => {
       {
         dossierId: String(alignment?.id_align || id || 'DOSSIER'),
         dossierReference: String(alignment?.reference || alignment?.id_align || id || 'DOSSIER'),
-        communeId: alignment?.commune_id || grid?.communeId || '101',
+        communeId: terrain?.commune_id || grid?.communeId || '101',
         communeName: grid?.communeName || 'Commune',
         serviceCode: 'ALIGNEMENT',
         measurements: {
-          surfaceTerrain: Number(alignment?.terrain?.superficie || 0),
+          surfaceTerrain: Number(terrain?.superficie || 0),
           longueurLineaire: 0,
         },
         categories: {
@@ -94,7 +96,31 @@ const AlignmentDetailsPage = () => {
       },
       { ignoreValidityDates: true, calculatedBy: 'Barème communal officiel' }
     );
-  }, [backendSnapshot, alignment, id]);
+  }, [backendSnapshot, alignment, terrain, id]);
+
+  const attachedDocuments = useMemo(() => {
+    const terrainDocuments = (terrain?.documents ?? []).map((document) => ({
+      ...document,
+      source: "terrain" as const,
+    }));
+    const rawAlignmentDocuments = Array.isArray(alignment?.documents)
+      ? alignment.documents
+      : [];
+    const alignmentDocuments = rawAlignmentDocuments.map((document) => ({
+      id_document: Number(document.id_document),
+      id_terrain: String(alignment?.id_terrain ?? ""),
+      type_document: String(document.type_document ?? ""),
+      object_name: String(document.object_name ?? ""),
+      original_name:
+        document.original_name == null ? null : String(document.original_name),
+      mime_type: document.mime_type == null ? null : String(document.mime_type),
+      size_bytes:
+        document.size_bytes == null ? null : String(document.size_bytes),
+      created_at: String(document.created_at ?? ""),
+      source: "alignement" as const,
+    }));
+    return [...terrainDocuments, ...alignmentDocuments];
+  }, [terrain, alignment]);
 
   // Gestion du responsive (sidebar)
   useEffect(() => {
@@ -117,9 +143,16 @@ const AlignmentDetailsPage = () => {
     try {
       setLoading(true);
       const response = await alignmentService.getAlignmentById(id);
-      console.log("Alignements: ", response);
-      setAlignment(response.data || response);
-      console.dir(response.id_cert_sit_jur, { depth: null });
+      const alignmentData = response?.data ?? response;
+      setAlignment(alignmentData);
+
+      const terrainId = alignmentData?.id_terrain ?? alignmentData?.terrain?.id_terrain;
+      if (terrainId) {
+        const terrainRecord = await terrainService.getTerrainById(String(terrainId));
+        setTerrain(terrainRecord);
+      } else {
+        setTerrain(null);
+      }
     } catch (err) {
       setError(err.message || "Erreur de récupération des détails de l'alignement");
       console.error("Erreur:", err);
@@ -331,14 +364,12 @@ const AlignmentDetailsPage = () => {
       });
 
       // Terrain
-      const terrain = alignment.terrain;
-
       autoTable(doc, {
         startY: doc.lastAutoTable.finalY + 8,
         margin: { left: margin, right: margin },
         head: [["INFORMATIONS DU TERRAIN", "VALEUR"]],
         body: [
-          ["Adresse du terrain", safe(terrain?.adresse)],
+          ["Adresse du terrain", safe(terrain?.localisation_adresse)],
           ["ID Terrain", safe(alignment.id_terrain)],
           ["Commune", safe(terrain?.commune)],
           ["Région", safe(terrain?.region)],
@@ -350,10 +381,10 @@ const AlignmentDetailsPage = () => {
               : "N/A"
           ],
           ["Type de terrain", safe(terrain?.type_terrain)],
-          ["Usage prévu", safe(terrain?.usage)],
-          ["Propriétaire", safe(terrain?.proprietaire)],
-          ["Numéro lot", safe(terrain?.numero_lot)],
-          ["Limites", safe(terrain?.limites)]
+          ["Nature du terrain", safe(terrain?.nature_terrain)],
+          ["Statut foncier", safe(terrain?.statut_foncier)],
+          ["Usage actuel", safe(terrain?.usage_actuel)],
+          ["Désignation", safe(terrain?.designation_terrain)],
         ],
         theme: "grid",
         headStyles: {
@@ -374,22 +405,26 @@ const AlignmentDetailsPage = () => {
       });
 
       // Documents et références
+      const documentRows = (terrain?.documents ?? []).map((document) => [
+        document.type_document.replace(/_/g, " "),
+        safe(document.original_name || document.object_name),
+      ]);
+      const referenceRows = [
+        ...(alignment.id_cert_sit_jur
+          ? [["Certificat de situation juridique", safe(alignment.id_cert_sit_jur)]]
+          : []),
+        ...(alignment.id_plan_off
+          ? [["Plan officiel", safe(alignment.id_plan_off)]]
+          : []),
+        ["NIF", safe(alignment.nif)],
+        ["Numéro carte statistique", safe(alignment.num_carte_stat)],
+      ];
+
       autoTable(doc, {
         startY: doc.lastAutoTable.finalY + 8,
         margin: { left: margin, right: margin },
         head: [["DOCUMENTS ET RÉFÉRENCES", "VALEUR"]],
-        body: [
-          [
-            "Certificat de situation juridique",
-            safe(alignment.id_cert_sit_jur)
-          ],
-          ["Plan officiel", safe(alignment.id_plan_off)],
-          ["NIF", safe(alignment.nif)],
-          [
-            "Numéro carte statistique",
-            safe(alignment.num_carte_stat)
-          ]
-        ],
+        body: [...documentRows, ...referenceRows],
         theme: "grid",
         headStyles: {
           fillColor: green,
@@ -722,15 +757,17 @@ const AlignmentDetailsPage = () => {
                       Localisation du Terrain
                     </h3>
                     <div className="space-y-4">
-                      <InfoRow label="Adresse du terrain" value={alignment.terrain?.adresse} />
+                      <InfoRow label="Adresse du terrain" value={terrain?.localisation_adresse} />
                       <InfoRow label="ID Terrain" value={alignment.id_terrain} />
-                      {alignment.terrain && (
+                      {terrain ? (
                         <>
-                          <InfoRow label="Commune" value={alignment.terrain.commune} />
-                          <InfoRow label="Région" value={alignment.terrain.region} />
-                          <InfoRow label="Fokontany" value={alignment.terrain.fokontany} />
-                          <InfoRow label="Superficie" value={alignment.terrain.superficie ? `${alignment.terrain.superficie} m²` : 'N/A'} />
+                          <InfoRow label="Commune" value={terrain.commune} />
+                          <InfoRow label="Région" value={terrain.region} />
+                          <InfoRow label="Fokontany" value={terrain.fokontany} />
+                          <InfoRow label="Superficie" value={terrain.superficie ? `${terrain.superficie} m²` : 'N/A'} />
                         </>
+                      ) : (
+                        <p className="text-gray-500 dark:text-gray-400 text-sm">Aucune information de terrain disponible</p>
                       )}
                     </div>
                   </div>
@@ -741,13 +778,15 @@ const AlignmentDetailsPage = () => {
                       Caractéristiques du Terrain
                     </h3>
                     <div className="space-y-4">
-                      {alignment.terrain ? (
+                      {terrain ? (
                         <>
-                          <InfoRow label="Type de terrain" value={alignment.terrain.type_terrain} />
-                          <InfoRow label="Usage prévu" value={alignment.terrain.usage} />
-                          <InfoRow label="Propriétaire" value={alignment.terrain.proprietaire} />
-                          <InfoRow label="Numéro lot" value={alignment.terrain.numero_lot} />
-                          <InfoRow label="Limites" value={alignment.terrain.limites} />
+                          <InfoRow label="Type de terrain" value={terrain.type_terrain} />
+                          <InfoRow label="Nature du terrain" value={terrain.nature_terrain} />
+                          <InfoRow label="Statut foncier" value={terrain.statut_foncier} />
+                          <InfoRow label="Usage actuel" value={terrain.usage_actuel} />
+                          <InfoRow label="Désignation" value={terrain.designation_terrain} />
+                          <InfoRow label="Identifiant topographique" value={terrain.id_topo} />
+                          <InfoRow label="Identifiant domaine" value={terrain.id_domaine} />
                         </>
                       ) : (
                         <p className="text-gray-500 dark:text-gray-400 text-sm">Aucune information de terrain disponible</p>
@@ -766,18 +805,20 @@ const AlignmentDetailsPage = () => {
                       Références Administratives
                     </h3>
                     <div className="space-y-4">
-                      <InfoRow
-                        label="ID Certificat situation juridique"
-                        value={alignment.id_cert_sit_jur ? alignment.id_cert_sit_jur.split('.')[0] : ''}
-                      />
-
-                      <InfoRow
-                        label="ID Plan officiel"
-                        value={alignment.id_plan_off ? alignment.id_plan_off.split('.')[0] : ''}
-                      />
-
                       <InfoRow label="NIF" value={alignment.nif} />
                       <InfoRow label="Numéro carte statistique" value={alignment.num_carte_stat} />
+                      {alignment.id_cert_sit_jur && (
+                        <InfoRow
+                          label="Certificat de situation juridique (hérité)"
+                          value={alignment.id_cert_sit_jur.split('.')[0]}
+                        />
+                      )}
+                      {alignment.id_plan_off && (
+                        <InfoRow
+                          label="Plan officiel (hérité)"
+                          value={alignment.id_plan_off.split('.')[0]}
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -787,43 +828,36 @@ const AlignmentDetailsPage = () => {
                       Pièces Jointes
                     </h3>
                     <div className="space-y-4">
-                      {alignment.id_cert_sit_jur || alignment.id_plan_off ? (
+                      {attachedDocuments.length > 0 ? (
                         <div className="space-y-3">
-                          {/* Certificat situation juridique */}
-                          {alignment.id_cert_sit_jur && (
-                            <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-600 last:border-b-0">
-                              <span className="text-sm font-medium text-gray-900 dark:text-white">
-                                {alignment.id_cert_sit_jur}
+                          {attachedDocuments.map((document) => (
+                            <div
+                              key={`${document.source}-${document.id_document}-${document.object_name}`}
+                              className="flex justify-between items-center gap-3 py-2 border-b border-gray-200 dark:border-gray-600 last:border-b-0"
+                            >
+                              <span className="min-w-0">
+                                <span className="block break-all text-sm font-medium text-gray-900 dark:text-white">
+                                  {document.original_name ||
+                                    document.object_name.split("/").pop() ||
+                                    `Document ${document.id_document}`}
+                                </span>
+                                <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                                  {document.type_document.replace(/_/g, " ")}
+                                  {document.source === "alignement" && " · demande"}
+                                  {document.created_at &&
+                                    ` · ${formatDate(document.created_at)}`}
+                                </span>
                               </span>
                               <a
-                                href={viewJoinFiles({ filePath: alignment.id_cert_sit_jur })}
+                                href={viewJoinFiles({ filePath: document.object_name })}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[#269745] hover:text-[#1e7a38] text-sm font-medium transition-colors"
-                              >
-                                Télécharger
-                              </a>
-
-                            </div>
-                          )}
-
-                          {/* Plan officiel */}
-                          {alignment.id_plan_off && (
-                            <div className="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-600 last:border-b-0">
-                              <span className="text-sm font-medium text-gray-900 dark:text-white">
-                                {alignment.id_plan_off}
-                              </span>
-                              <a
-                                href={viewJoinFiles({ filePath: alignment.id_plan_off })}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#269745] hover:text-[#1e7a38] text-sm font-medium transition-colors"
-                                download
+                                className="shrink-0 text-[#269745] hover:text-[#1e7a38] text-sm font-medium transition-colors"
                               >
                                 Télécharger
                               </a>
                             </div>
-                          )}
+                          ))}
                         </div>
                       ) : (
                         <p className="text-gray-500 dark:text-gray-400 text-sm">Aucune pièce jointe disponible</p>
@@ -851,9 +885,10 @@ const AlignmentDetailsPage = () => {
               undefined,
             applicantEmail: alignment.email || undefined,
             applicantPhone: alignment.telephone || undefined,
-            applicantAddress: alignment.terrain?.adresse || undefined,
-            parcelReference:
-              alignment.terrain?.num_parcelle || alignment.terrain?.num_titre || undefined,
+            applicantAddress: terrain?.localisation_adresse || undefined,
+            parcelReference: terrain?.id_terrain
+              ? String(terrain.id_terrain)
+              : undefined,
           }}
         />
       )}
