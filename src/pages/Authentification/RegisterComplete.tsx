@@ -7,10 +7,23 @@ import { getProfileCompletion } from "../../utils/profileUtils";
 import keycloak from "../../auth/keycloak";
 import { handleSsoLogin } from "../../auth/ssoFlow";
 
+const CLIENT_ROLE_ID = 163;
+
 const hasValue = (value) =>
   value !== null &&
   value !== undefined &&
   String(value).trim() !== "";
+
+const uniqueOptionsByValue = (options) => {
+  const seen = new Set();
+  return options.filter((option, index) => {
+    const value = option?.value ?? option?.municipality_id ?? option?.fokotany_formatted_id ?? option?.id;
+    const key = hasValue(value) ? String(value) : `option-${index}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 const formatDateForInput = (value) => {
   if (!value) return "";
@@ -193,7 +206,7 @@ const RegisterComplete = () => {
 
       const response = await citoyenService.getCommunesOptions();
 
-      setCommunes(Array.isArray(response) ? response : []);
+      setCommunes(uniqueOptionsByValue(Array.isArray(response) ? response : []));
     } catch (err) {
       console.error(
         "[RegisterComplete] Erreur chargement communes:",
@@ -225,7 +238,7 @@ const RegisterComplete = () => {
       const response =
         await citoyenService.getFokotanyOptions(municipalityId);
 
-      setFokotanys(Array.isArray(response) ? response : []);
+      setFokotanys(uniqueOptionsByValue(Array.isArray(response) ? response : []));
     } catch (err) {
       console.error(
         "[RegisterComplete] Erreur chargement fokontanys:",
@@ -467,6 +480,25 @@ const RegisterComplete = () => {
       /**
        * ----------------------------------------------------------------------
        * ÉTAPE 2
+       * Renouveler le JWT applicatif avant les appels protégés.
+       * ----------------------------------------------------------------------
+       */
+      if (!keycloak.authenticated || !keycloak.token) {
+        throw new Error("Votre session SSO a expiré. Reconnectez-vous pour terminer l’inscription.");
+      }
+
+      await keycloak.updateToken(30);
+      const ssoResult = await handleSsoLogin(keycloak.token);
+
+      if (!ssoResult.loggedIn) {
+        throw new Error(
+          "Votre profil est enregistré, mais votre session n'a pas pu être renouvelée."
+        );
+      }
+
+      /**
+       * ----------------------------------------------------------------------
+       * ÉTAPE 3
        * Associer le Citizen à l'utilisateur ServiceAuth existant
        * ----------------------------------------------------------------------
        */
@@ -480,18 +512,16 @@ const RegisterComplete = () => {
 
       /**
        * ----------------------------------------------------------------------
-       * ÉTAPE 3
-       * Renouveler le JWT applicatif puis recharger le profil
+       * ÉTAPE 4
+       * Attribuer le rôle Client MATAC après récupération du JWT applicatif.
+       * Un conflit signifie que le rôle est déjà présent (reprise du parcours).
        * ----------------------------------------------------------------------
        */
-      if (keycloak.authenticated && keycloak.token) {
-        await keycloak.updateToken(30);
-        const ssoResult = await handleSsoLogin(keycloak.token);
-
-        if (!ssoResult.loggedIn) {
-          throw new Error(
-            "Votre profil est enregistré, mais votre session n'a pas pu être renouvelée."
-          );
+      try {
+        await authService.assignUserRoles(userProfile.user_id, [CLIENT_ROLE_ID]);
+      } catch (roleError) {
+        if (roleError?.response?.status !== 409) {
+          throw roleError;
         }
       }
 
@@ -507,7 +537,7 @@ const RegisterComplete = () => {
 
       /**
        * ----------------------------------------------------------------------
-       * ÉTAPE 4
+       * ÉTAPE 5
        * Vérifier que le profil est réellement complet
        * ----------------------------------------------------------------------
        */
