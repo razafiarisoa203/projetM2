@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, FileText, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, FileText, Info, Loader2 } from "lucide-react";
 import { terrainService, type TerrainRecord } from "../../services/api/terrainService";
 import { topoService, type TopoData } from "../../services/api/topoService";
 import { useTranslation } from "react-i18next";
@@ -595,19 +595,23 @@ const Step4Terrain = ({
           )}
 
           {/* Message de vérification */}
-          {verificationMessage && (
+          {verificationMessage && selectedTerrainId && (
             <div
               role="status"
               className={`flex items-start gap-3 rounded-lg px-4 py-3.5 ${
                 terrainVerified
                   ? "bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300"
-                  : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300"
+                  : verificationMessage.startsWith("Erreur") || verificationMessage === topoError
+                    ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300"
+                    : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300"
               }`}
             >
               {terrainVerified ? (
                 <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-              ) : (
+              ) : verificationMessage.startsWith("Erreur") || verificationMessage === topoError ? (
                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              ) : (
+                <Info className="w-4 h-4 mt-0.5 shrink-0" />
               )}
               <span className="min-w-0 text-xs leading-5">{verificationMessage}</span>
             </div>

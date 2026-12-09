@@ -621,7 +621,6 @@ function Allignement() {
                 {currentStep === 6 && (
                   <Step7Recapitulatif
                     formData={formData}
-                    terrainDocuments={selectedParcelle?.documents ?? []}
                     statutTerrain={statutTerrain}
                     statutProprietaire={statutProprietaire}
                     qualiteDemandeur={qualiteDemandeur}

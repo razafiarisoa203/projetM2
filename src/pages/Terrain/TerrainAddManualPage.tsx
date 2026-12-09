@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, FileText, Lock, Upload } from "lucide-react";
+import Sidebar from "../../components/Sidebar";
+import HeaderDashboard from "../../components/HeaderDashboard";
+import { Check, FileText, Upload } from "lucide-react";
 import { toast } from "react-toastify";
 import PolygonDrawMap, {
   type LatLngPoint,
@@ -135,7 +137,17 @@ const notifyTerrainRegistration = async (details: TerrainNotificationDetails) =>
 
 const TerrainAddManualPage = () => {
   const navigate = useNavigate();
-  const [registrationDate] = useState(() => new Date().toLocaleDateString("fr-FR"));
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 1024 : false);
+  const userInfo = authService.getUserInfo() || {};
+  const ownerName = [userInfo.prenom || userInfo.first_name || userInfo.citizen_name, userInfo.nom || userInfo.last_name || userInfo.citizen_lastname].filter(Boolean).join(" ") || userInfo.name || userInfo.nom_complet || userInfo.user_pseudo || userInfo.username || "Utilisateur";
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener("resize", handleResize);
+    handleResize();
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+  const toggleSidebar = () => { if (isMobile) setIsSidebarOpen((previous) => !previous); };
 
   // Terrain (service terrain)
   const [designation, setDesignation] = useState("");
@@ -554,7 +566,11 @@ const TerrainAddManualPage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0B1220]">
-      <main className="pt-8 pb-10 px-4 md:px-8 max-w-6xl mx-auto">
+      <HeaderDashboard toggleSidebar={toggleSidebar} isMobile={isMobile} />
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+      {isMobile && isSidebarOpen && <div onClick={toggleSidebar} className="fixed inset-0 bg-transparent z-30 lg:hidden" />}
+      <main className={`pt-24 pb-10 transition-all duration-300 ${isMobile ? "px-4" : "pl-72 pr-8"}`}>
+        <div className="max-w-6xl mx-auto">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white">Ajouter un terrain</h1>
@@ -585,24 +601,14 @@ const TerrainAddManualPage = () => {
               Les IDs territoire sont récupérés depuis les services de référence. Le polygone dessiné est enregistré dans le service topographie.
             </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Identifiant du terrain <span className="text-gray-400">Automatique</span></label>
-                <div className="h-11 px-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50 text-sm text-gray-500 flex items-center justify-between">
-                  Attribué à l&apos;enregistrement
-                  <Lock className="w-4 h-4" />
-                </div>
+                <label className="block text-xs text-gray-500 mb-1">Nom du propriétaire</label>
+                <input className={inputClass} value={ownerName} readOnly />
               </div>
               <div>
                 <label className="block text-xs text-gray-500 mb-1">Désignation du terrain <span className="text-red-500">*</span></label>
                 <input className={inputClass} value={designation} onChange={(e) => setDesignation(e.target.value)} required />
-              </div>
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">Date d&apos;enregistrement dans MATAC <span className="text-gray-400">Automatique</span></label>
-                <div className="h-11 px-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50 text-sm text-gray-500 flex items-center justify-between">
-                  {registrationDate}
-                  <Lock className="w-4 h-4" />
-                </div>
               </div>
             </div>
 
@@ -853,6 +859,7 @@ const TerrainAddManualPage = () => {
             </button>
           </div>
         </form>
+        </div>
       </main>
     </div>
   );
