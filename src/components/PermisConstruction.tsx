@@ -29,6 +29,7 @@ import {
 } from '../utils/constructionNotifications';
 import { notifyServiceTechniqueOnSubmission } from "../services/api/communeNotificationService";
 import { citoyenService } from "../services/api/citoyenService";
+import { buildAutofillFromAlignment } from "../utils/permisAutofill";
 
 const PermisConstruction = () => {
   const navigate = useNavigate(); // Initialisation de la navigation
@@ -39,7 +40,6 @@ const PermisConstruction = () => {
   const [errors, setErrors] = useState({});
   const [pieces, setPieces] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
 
@@ -54,7 +54,6 @@ const PermisConstruction = () => {
     if (isMobile) setIsSidebarOpen((prev) => !prev);
   };
 
-  const [submissionResult, setSubmissionResult] = useState(null);
 
   const {
     files,
@@ -544,14 +543,35 @@ const PermisConstruction = () => {
     if (section.files) {
       section.files.forEach(file => {
         if (file.required && (!uploadedFiles[file.name] || uploadedFiles[file.name].length === 0)) {
-          newErrors[file.name] = `${file.label} est requis`;
+          newErrors[file.name] = 'Ce document est obligatoire';
           valid = false;
         }
       });
     }
 
     setErrors(newErrors);
+    if (!valid) {
+      toast.warning('Veuillez remplir les champs obligatoires avant de continuer.');
+      const firstName = Object.keys(newErrors)[0];
+      setTimeout(() => {
+        try {
+          const el =
+            document.getElementById(firstName) ||
+            document.querySelector(`[name="${firstName}"]`);
+          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {
+          /* pas de scroll */
+        }
+      }, 50);
+    }
     return valid;
+  };
+
+  // Validation à la sortie du champ (message « Ce champ est obligatoire » immédiat)
+  const handleBlur = (field) => () => {
+    if (field.hidden || !isFieldVisible(field)) return;
+    const err = validateField(field.name, formData[field.name], field);
+    setErrors(prev => ({ ...prev, [field.name]: err }));
   };
 
   const sendSubmissionNotifications = async (reference) => {
@@ -587,6 +607,7 @@ const PermisConstruction = () => {
     ]);
 
     return {
+      emailTo: applicantEmail || '',
       emailSent: emailResult.status === "fulfilled",
       processorNotified:
         processorResult.status === "fulfilled" &&
@@ -594,108 +615,153 @@ const PermisConstruction = () => {
     };
   };
 
+  /** Message d'erreur lisible (vraie cause renvoyée par le serveur / la validation) */
+  const describeSubmissionError = (error) => {
+    const fieldLabels = {
+      nomProprietaire: 'Nom du propriétaire',
+      cinProprietaire: 'CIN',
+      natureTravaux: 'Nature des travaux',
+      typeAffectation: "Type d'affectation",
+    };
+    const serverData = error?.response?.data;
+    let message = '';
+    if (serverData?.message) message = String(serverData.message);
+    else if (serverData?.errors && typeof serverData.errors === 'object')
+      message = Object.values(serverData.errors).join(', ');
+    else if (error?.response) message = `Erreur du serveur (code ${error.response.status}).`;
+    else if (error?.request)
+      message = 'Impossible de contacter le serveur. Vérifiez votre connexion internet.';
+    else message = error?.message || 'Erreur inconnue.';
+    Object.entries(fieldLabels).forEach(([k, label]) => {
+      message = message.split(k).join(label);
+    });
+    return message;
+  };
+
+  const resetFormAfterSubmission = () => {
+    setFormData({});
+    setCompletedSections({});
+    setUploadedFiles({
+      planTerrain: [],
+      droitPropriete: [],
+      planLimiteTerrain: [],
+      planMasse: [],
+      planFacade: [],
+    });
+    setPieces([]);
+    setCurrentStep(1);
+    setCurrentSection(1);
+    setErrors({});
+  };
+
+  const escapeHtml = (v) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  /** Pop-up de résultat, même présentation que l'alignement (SweetAlert) avec l'état réel */
+  const showSubmissionPopup = async (outcome) => {
+    const line = (ok, text) =>
+      `<div style="display:flex;gap:8px;align-items:flex-start;text-align:left;font-size:13px;margin:5px 0">
+         <span style="color:${ok ? '#16a34a' : '#dc2626'};font-weight:700">${ok ? '✔' : '✖'}</span>
+         <span>${text}</span>
+       </div>`;
+
+    if (outcome.saved) {
+      const refBlock = outcome.reference
+        ? `<div style="background:#f3f4f6;border-radius:8px;padding:8px;margin:10px 0">
+             <div style="font-size:12px;color:#6b7280">Numéro de référence</div>
+             <div style="font-family:monospace;font-weight:700;font-size:15px">${escapeHtml(outcome.reference)}</div>
+           </div>`
+        : `<div style="font-size:12px;color:#6b7280;margin:8px 0">Retrouvez votre dossier dans « Permis de construction ».</div>`;
+      const mailLine = outcome.emailSent
+        ? line(true, `E-mail de confirmation envoyé${outcome.emailTo ? ` à ${escapeHtml(outcome.emailTo)}` : ''}`)
+        : line(false, "E-mail de confirmation non envoyé");
+      const techLine = outcome.processorNotified
+        ? line(true, 'Service technique de la commune notifié')
+        : line(false, "Service technique non notifié (il verra le dossier dans sa liste)");
+
+      await Swal.fire({
+        icon: 'success',
+        title: 'Soumission réussie',
+        html: `<div style="font-size:14px;color:#374151">Votre dossier a été enregistré.</div>
+               ${refBlock}${line(true, 'Dossier enregistré dans le système')}${mailLine}${techLine}`,
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#2563eb',
+        width: '360px',
+        padding: '1.2rem',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+      });
+      resetFormAfterSubmission();
+      navigate('/permis-list');
+      return;
+    }
+
+    await Swal.fire({
+      icon: 'error',
+      title: 'Soumission échouée',
+      html: `<div style="font-size:14px;color:#374151;margin-bottom:8px">Votre dossier n'a pas été enregistré.</div>
+             ${line(false, escapeHtml(outcome.errorMessage))}
+             <div style="font-size:12px;color:#6b7280;margin-top:10px">Vos informations sont conservées : corrigez puis réessayez.</div>`,
+      confirmButtonText: 'Fermer',
+      confirmButtonColor: '#dc2626',
+      width: '360px',
+      padding: '1.2rem',
+      allowOutsideClick: true,
+      allowEscapeKey: true,
+    });
+  };
+
   const handleSubmit = async () => {
+    if (isSubmitting) return;
+    let outcome;
     try {
       setIsSubmitting(true);
-      
+
       const permisData = {
         formData,
-        pieces: pieces.filter(piece => 
+        pieces: pieces.filter(piece =>
           piece.destination || piece.niveau || piece.surface
         ),
         uploadedFiles
       };
 
-      console.log('Envoi des données au backend:', permisData);
-
       const result = await constructionService.submitPermisConstruction(permisData);
-      
-      console.log('Réponse du serveur:', result);
+
+      // Réponse JSend « fail / error » = dossier NON enregistré
+      const serverStatus = String(result?.status ?? '').toLowerCase();
+      if (serverStatus === 'fail' || serverStatus === 'error') {
+        throw new Error(result?.message || 'Le serveur a refusé le dossier.');
+      }
 
       const reference = getConstructionReference(result);
-      const { emailSent } = await sendSubmissionNotifications(reference);
-      
-      const finalData = {
-        ...permisData,
-        submittedAt: new Date().toISOString(),
-        submissionId: result.id || result.data?.id,
-        reference: reference || result.reference || result.data?.reference,
-        serverResponse: result,
-        emailSent
-      };
+      const notif = await sendSubmissionNotifications(reference);
 
-      localStorage.setItem('permis_construction_data_final', JSON.stringify(finalData));
-      localStorage.removeItem('permis_construction_data');
+      try {
+        localStorage.setItem('permis_construction_data_final', JSON.stringify({
+          ...permisData,
+          submittedAt: new Date().toISOString(),
+          reference,
+          serverResponse: result,
+          emailSent: notif.emailSent
+        }));
+        localStorage.removeItem('permis_construction_data');
+      } catch {
+        /* stockage indisponible : sans conséquence */
+      }
 
-      const successMessage = emailSent
-        ? 'Dossier soumis avec succès. Un email de confirmation vous a été adressé.'
-        : "Dossier soumis avec succès, mais l'email de confirmation n'a pas pu être envoyé.";
-
-      setSubmissionResult({
-        success: true,
-        reference: reference || `REF-${Date.now()}`,
-        message: successMessage,
-        submissionId: result.id || result.data?.id
-      });
-      setShowConfirmation(true);
-
+      outcome = { saved: true, reference, ...notif };
     } catch (error) {
       console.error('Erreur lors de la soumission:', error);
-      
-      let errorMessage = 'Erreur lors de l\'envoi du dossier. ';
-      
-      if (error.response) {
-        const serverError = error.response.data;
-        errorMessage += `Code: ${error.response.status}. `;
-        
-        if (serverError.message) {
-          errorMessage += `Message: ${serverError.message}`;
-        } else if (serverError.errors) {
-          const validationErrors = Object.values(serverError.errors).join(', ');
-          errorMessage += `Erreurs: ${validationErrors}`;
-        }
-      } else if (error.request) {
-        errorMessage += 'Impossible de contacter le serveur. Vérifiez votre connexion internet.';
-      } else {
-        errorMessage += error.message;
-      }
-      
-      setSubmissionResult({
-        success: false,
-        message: errorMessage
-      });
-      setShowConfirmation(true);
+      outcome = { saved: false, errorMessage: describeSubmissionError(error) };
     } finally {
       setIsSubmitting(false);
     }
+    await showSubmissionPopup(outcome);
   };
-
-  const handleConfirmationClose = () => {
-    const wasSuccess = submissionResult?.success;
-
-    setShowConfirmation(false);
-
-    if (wasSuccess) {
-      setFormData({});
-      setCompletedSections({});
-      setUploadedFiles({
-        planTerrain: [],
-        droitPropriete: [],
-        planLimiteTerrain: [],
-        planMasse: [],
-        planFacade: [],
-      });
-      setPieces([]);
-      setCurrentStep(1);
-      setCurrentSection(1);
-      setErrors({});
-      setSubmissionResult(null);
-
-      // Redirection vers la liste des permis
-      navigate("/permis-list");
-    }
-  };
-
 
   const getVisibleSections = (stepId = currentStep) =>
     (sidebarItems[stepId] || []).filter((s) => !s.hidden);
@@ -881,6 +947,9 @@ const PermisConstruction = () => {
                       </label>
                     ))}
                   </div>
+                  {errors[field.name] && (
+                    <p className="text-red-500 text-xs mt-2">{errors[field.name]}</p>
+                  )}
                 </div>
               );
             }
@@ -892,6 +961,7 @@ const PermisConstruction = () => {
                 type={field.type === 'select' ? 'select' : field.type}
                 value={formData[field.name] || ''}
                 onChange={handleChange(field.name)}
+                onBlur={handleBlur(field)}
                 placeholder={field.placeholder}
                 options={field.options}
                 required={field.required}
@@ -959,35 +1029,37 @@ const PermisConstruction = () => {
         return;
       }
 
-      const {
-        nom_demandaire,
-        prenom_mandataire,
-        cin_passeport_demandaire,
-        adresse_demandaire,
-        nom_proprietaire,
-        adresse_proprietaire,
-      } = alignmentData;
+      // Alignement + terrain + topographie (mêmes API que la commune)
+      let fullContext = alignmentData;
+      const alignId = alignmentData.id_align ?? alignmentData.id;
+      if (alignId != null && /^\d+$/.test(String(alignId))) {
+        try {
+          fullContext = (await alignmentService.getFullDossierForDocuments(alignId)) || alignmentData;
+        } catch (e) {
+          console.warn('[PermisConstruction] terrain/topographie indisponibles:', e?.message || e);
+        }
+      }
+      const { values: apiValues, idAlign, idMandataire } = buildAutofillFromAlignment(fullContext);
 
-      const nomComplet = [prenom_mandataire, nom_demandaire]
-        .filter(x => x && String(x).trim() !== "")
-        .join(" ") || nom_proprietaire || "";
+      // Nouvelle référence → les données API remplacent les anciennes ; même référence → on ne
+      // touche pas à ce que l'utilisateur a déjà modifié.
+      const sameRef = formData._autofillRef === ref;
+      const filledNames = Object.keys(apiValues).filter(
+        (k) => !sameRef || !String(formData[k] ?? '').trim()
+      );
 
-      // id_mandataire du demandeur = celui porté par l'alignement lié
-      const idMandataireAlign =
-        alignmentData.id_mandataire ||
-        alignmentData.idMandataire ||
-        alignmentData.mandataire ||
-        null;
-
-      setFormData(prev => ({
-        ...prev,
-        referenceAlignement: ref,
-        id_align: alignmentData.id_align ?? alignmentData.id ?? prev.id_align,
-        id_mandataire: idMandataireAlign || prev.id_mandataire,
-        nomProprietaire: nomComplet || prev.nomProprietaire,
-        cinProprietaire: cin_passeport_demandaire ? String(cin_passeport_demandaire) : prev.cinProprietaire,
-        adresseProprietaire: adresse_demandaire || adresse_proprietaire || prev.adresseProprietaire
-      }));
+      setFormData(prev => {
+        const merged = { ...prev, referenceAlignement: ref, _autofillRef: ref };
+        if (idAlign != null) merged.id_align = idAlign;
+        if (idMandataire) merged.id_mandataire = idMandataire;
+        filledNames.forEach((k) => {
+          merged[k] = apiValues[k];
+        });
+        return merged;
+      });
+      if (filledNames.length > 0) {
+        toast.info('Informations récupérées automatiquement depuis votre alignement (propriétaire et terrain).');
+      }
     }
 
     setCompletedSections(prev => {
@@ -1063,59 +1135,6 @@ const PermisConstruction = () => {
       setCurrentSection(1);
       setErrors({});
     }
-  };
-
-  const ConfirmationModal = () => {
-    if (!showConfirmation) return null;
-
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-lg p-6 max-w-md w-full mx-auto">
-          <div className="text-center">
-            {submissionResult?.success ? (
-              <>
-                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
-                  </svg>
-                </div>
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">Dossier soumis avec succès !</h2>
-                <p className="text-gray-600 mb-4">{submissionResult.message}</p>
-                {submissionResult.reference && (
-                  <div className="bg-gray-50 rounded p-3 mb-4">
-                    <p className="text-sm text-gray-600">Numéro de référence</p>
-                    <p className="font-mono text-lg font-bold text-gray-900">
-                      {submissionResult.reference}
-                    </p>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
-                  </svg>
-                </div>
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">Erreur de soumission</h2>
-                <p className="text-gray-600 mb-4">{submissionResult?.message}</p>
-              </>
-            )}
-            
-            <button
-              onClick={handleConfirmationClose}
-              className={`w-full py-2 px-4 rounded font-medium transition-colors ${
-                submissionResult?.success 
-                  ? 'bg-green-500 text-white hover:bg-green-600' 
-                  : 'bg-gray-500 text-white hover:bg-gray-600'
-              }`}
-            >
-              {submissionResult?.success ? 'Fermer' : 'Réessayer'}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
   };
 
   return (
@@ -1292,7 +1311,6 @@ const PermisConstruction = () => {
         </main>
       </div>
 
-      <ConfirmationModal />
     </div>
   );
 };
