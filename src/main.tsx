@@ -14,6 +14,9 @@ import { handleSsoLogin } from "./auth/ssoFlow";
 import { ENV } from "./config/env";
 import { clearAppToken } from "./services/api/tokenStorage";
 
+// Désactive les logs de diagnostic dans la console de l'application.
+console.log = () => {};
+
 const bootEnv = ENV; 
 
 

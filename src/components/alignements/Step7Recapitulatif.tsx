@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { CheckCircle, CreditCard, FileText, Info, Lock, Map as MapIcon } from "lucide-react";
 import { territoireService } from "../../services/api/territoireService";
 import axiosConfig from "../../services/api/axios.config";
-import type { TerrainDocumentRecord } from "../../services/api/terrainService";
 import { DEFAULT_COMMUNE_GRIDS } from "../../services/tariffs/defaultCommuneGrids";
 import { evaluateTariffGrid } from "../../services/tariffs/engine/evaluator";
 import { formatMGA } from "../../services/tariffs/engine/calculators";
@@ -69,7 +68,6 @@ const InfoGrid = ({ children }) => (
 
 const Step7Recapitulatif = ({
   formData,
-  terrainDocuments,
   statutTerrain,
   statutProprietaire,
   qualiteDemandeur,
@@ -420,39 +418,6 @@ const Step7Recapitulatif = ({
               </div>
             )}
           </div>
-        )}
-      </Section>
-
-      <Section
-        title="Documents du terrain sélectionné"
-        subtitle={`${terrainDocuments.length} ${terrainDocuments.length > 1 ? "pièces disponibles" : "pièce disponible"}`}
-      >
-        {terrainDocuments.length === 0 ? (
-          <p className="text-[13px] font-normal text-slate-500 dark:text-gray-400">
-            Aucun document n’est rattaché au terrain sélectionné.
-          </p>
-        ) : (
-          <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-            {terrainDocuments.map((document: TerrainDocumentRecord) => (
-              <li key={document.id_document} className="flex items-center gap-4 py-3.5">
-                <span className="w-9 h-9 shrink-0 rounded-md bg-green-50 dark:bg-green-900/30 text-[#269745] flex items-center justify-center">
-                  <FileText className="w-4 h-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-slate-900 dark:text-white">
-                    {document.original_name ||
-                      document.object_name.split("/").pop() ||
-                      `Document ${document.id_document}`}
-                  </span>
-                  <span className="block mt-1 text-[11px] font-normal text-slate-500 dark:text-gray-400 break-all">
-                    {document.type_document.replace(/_/g, " ")}
-                    {document.created_at &&
-                      ` · ${new Date(document.created_at).toLocaleDateString("fr-FR")}`}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
         )}
       </Section>
 
