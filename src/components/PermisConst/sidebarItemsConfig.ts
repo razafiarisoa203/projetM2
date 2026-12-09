@@ -30,7 +30,7 @@ export const sidebarItems = {
                 { label: 'Numéro de téléphone', name: 'telProprietaire', type: 'tel', required: true, inputMode: 'numeric' },
                 { label: 'Email', name: 'emailProprietaire', type: 'email', required: true },
                 { label: 'CIN', name: 'cinProprietaire', type: 'number', required: true, inputMode: 'numeric' },
-                { label: 'Adresse', name: 'adresseProprietaire', type: 'text', required: true, pattern: '^[A-Za-z0-9]+$', title: 'Lettres et chiffres uniquement' }
+                { label: 'Adresse', name: 'adresseProprietaire', type: 'text', required: true }
             ]
         },
         {
@@ -168,7 +168,7 @@ export const sidebarItems = {
             icon: 'groups',
             fields: [
                 { label: 'Auteur de l\'ouvrage', name: 'auteurOuvrage', type: 'radio', placeholder: ['Architecte', 'Ingénieur BTP / Déssinateur agréer'], required: true },
-                { label: 'Nom', name: 'nomAuteur', type: 'text', required: true, pattern: '^[A-Za-z]+$', title: 'Lettres uniquement' },
+                { label: 'Nom', name: 'nomAuteur', type: 'text', required: true },
                 { label: 'Fonction', name: 'fonctionAuteur', type: 'text', required: true },
                 { label: 'Numéro d\'ordre', name: 'numeroOrdreAuteur', type: 'text', required: true, inputMode: 'numeric' },
                 { label: 'Téléphone', name: 'telAuteur', type: 'tel', required: true, inputMode: 'numeric' },

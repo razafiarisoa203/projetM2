@@ -1,7 +1,7 @@
 // ...existing code...
 import React from 'react';
 
-const InputField = ({label,name,value,onChange,type = 'text',placeholder,options,readonly,required,error,inputMode,rows = 3
+const InputField = ({label,name,value,onChange,type = 'text',placeholder,options,readonly,required,error,inputMode,rows = 3,onBlur
 }) => {
   const id = name || (label ? label.replace(/\s+/g, '_').toLowerCase() : `input_${Math.random().toString(36).slice(2, 8)}`);
 
@@ -60,6 +60,7 @@ const InputField = ({label,name,value,onChange,type = 'text',placeholder,options
             name={id}
             value={value ?? ''}
             onChange={onChange}
+            onBlur={onBlur}
             className={`${baseInputClasses} appearance-none bg-white`}
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-error` : undefined}
@@ -89,6 +90,7 @@ const InputField = ({label,name,value,onChange,type = 'text',placeholder,options
             name={id}
             value={value ?? ''}
             onChange={onChange}
+            onBlur={onBlur}
             placeholder={placeholder}
             readOnly={readonly}
             rows={rows}
@@ -114,6 +116,7 @@ const InputField = ({label,name,value,onChange,type = 'text',placeholder,options
           type={type}
           value={value ?? ''}
           onChange={onChange}
+          onBlur={onBlur}
           placeholder={placeholder}
           readOnly={readonly}
           inputMode={inputMode}
