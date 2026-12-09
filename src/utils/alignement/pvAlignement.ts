@@ -214,7 +214,7 @@ export async function resolveLogo(options = {}) {
 
 export const signaturePayload = (d, roleLabel, name) =>
   [
-    "PV Alignement MATAC",
+    "PV Alignement",
     `Réf. ${d.reference}`,
     roleLabel,
     name,

@@ -1,20 +1,20 @@
-apiVersion: apps/v1
+﻿apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: matac
+  name: SIG-Urbain
   namespace: ${NAMESPACE}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: matac
+      app: SIG-Urbain
   template:
     metadata:
       labels:
-        app: matac
+        app: SIG-Urbain
     spec:
       containers:
-      - name: matac
+      - name: SIG-Urbain
         image: ${FULL_IMAGE_NAME}
         imagePullPolicy: Always
         ports:
@@ -25,7 +25,7 @@ spec:
           value: "4015"
         envFrom:
         - secretRef:
-            name: matac-secret
+            name: SIG-Urbain-secret
         resources:
           requests:
             cpu: "100m"
@@ -49,3 +49,4 @@ spec:
           failureThreshold: 3
       imagePullSecrets:
       - name: harbor-registry-secret
+

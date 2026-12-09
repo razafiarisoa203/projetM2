@@ -11,6 +11,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 // match = chemins qui doivent garder l'entrée active (pages de détails, etc.)
 const mainItems = [
@@ -20,66 +21,10 @@ const mainItems = [
     path: "/dashboard",
     match: ["/dashboard"],
   },
-  {
-    title: "Alignement",
-    icon: Ruler,
-    path: "/alignement-list",
-    match: ["/alignement-list", "/alignement", "/alignment-details"],
-  },
-  {
-    title: "Permis de Construire",
-    icon: Building2,
-    path: "/permis-list",
-    match: ["/permis-list", "/permis", "/permis-details"],
-  },
-  {
-    title: "Permis de Remblayage",
-    icon: Mountain,
-    path: "/permis-remblai",
-    match: ["/permis-remblai"],
-  },
-   {
-      title: "Prescription d'urbanisme",
-      icon: MapPinPen,
-      path: '/prescription-urbanisme',
-      match: ["/prescription-urbanisme"],
-    },
-  {
-    title: "Terrain",
-    icon: Map,
-    path: "/terrain",
-    match: ["/terrain"],
-  },
-  {
-    title: "Paiements",
-    icon: CreditCard,
-    path: "/paiements",
-    match: ["/paiements"],
-  },
-  {
-    title: "Demandeur",
-    icon: User,
-    path: "/demandeur",
-    match: ["/demandeur"],
-  },
-];
-
-const adminItems = [
-  {
-    title: "Mon profil",
-    icon: User,
-    path: "/profil",
-    match: ["/profil"],
-  },
-  {
-    title: "Paramètres",
-    icon: Settings,
-    path: "/parametres",
-    match: ["/parametres"],
-  },
 ];
 
 const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
 
   const isActive = (item) =>
@@ -119,9 +64,9 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
             <Ruler className="w-5 h-5 text-white" />
           </div>
           <div className="leading-tight">
-            <h3 className="text-xl font-bold text-[#269745] tracking-tight">MATAC</h3>
+            <h3 className="text-xl font-bold text-[#269745] tracking-tight">{t('footer.brand', 'SIG Urbain')}</h3>
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Autorisation de Construire
+              Infrastructures urbaines
             </p>
           </div>
         </div>
@@ -133,13 +78,6 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
           Menu principal
         </p>
         <ul className="space-y-1">{mainItems.map(renderItem)}</ul>
-
-        <div className="my-4 border-t border-gray-100 dark:border-gray-700" />
-
-        <p className="px-3 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Compte et préférences
-        </p>
-        <ul className="space-y-1">{adminItems.map(renderItem)}</ul>
       </nav>
 
       {/* Carte du bas */}
@@ -150,7 +88,7 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
             République de Madagascar
           </p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Portail d'urbanisme · MATAC
+            Portail de gestion des infrastructures urbaines
           </p>
         </div>
       </div>

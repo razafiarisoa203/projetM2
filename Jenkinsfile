@@ -1,26 +1,26 @@
-pipeline {
+﻿pipeline {
     agent any
 
     environment {
         REGISTRY         = 'harbor.tsirylab.com'
         HARBOR_PROJECT   = 'pnud-agvm'
-        IMAGE_NAME       = 'matac'
+        IMAGE_NAME       = 'SIG-Urbain'
         IMAGE_TAG        = "${BUILD_NUMBER}"
         FULL_IMAGE_NAME  = "${REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:${IMAGE_TAG}"
         NAMESPACE        = 'pnud-agvm'
         K8S_DIR          = 'k8s'
-        DEPLOYMENT_NAME  = 'matac'
-        SERVICE_NAME     = 'matac-service'
-        HPA_NAME         = 'matac-hpa'
-        SECRET_NAME      = 'matac-secret'
+        DEPLOYMENT_NAME  = 'SIG-Urbain'
+        SERVICE_NAME     = 'SIG-Urbain-service'
+        HPA_NAME         = 'SIG-Urbain-hpa'
+        SECRET_NAME      = 'SIG-Urbain-secret'
         VITE_PORT        = '4015'
         VITE_API_URL     = 'https://gateway.tsirylab.com'
         VITE_APP_ID = '32'
         VITE_API_BASE_URL = 'https://gateway.tsirylab.com/'
         VITE_KEYCLOAK_URL = 'https://auth.tsirylab.com'
         VITE_KEYCLOAK_REALM = 'master'
-        VITE_KEYCLOAK_CLIENT_ID = 'matac-develop'
-        VITE_KEYCLOAK_REDIRECT_URI = 'https://matac.tsirylab.com'
+        VITE_KEYCLOAK_CLIENT_ID = 'SIG-Urbain-develop'
+        VITE_KEYCLOAK_REDIRECT_URI = 'https://SIG-Urbain.tsirylab.com'
 
     }
 
@@ -106,3 +106,4 @@ pipeline {
 
     post { always { cleanWs() } }
 }
+

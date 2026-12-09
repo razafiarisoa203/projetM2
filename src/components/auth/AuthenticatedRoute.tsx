@@ -1,27 +1,24 @@
-import { Navigate } from "react-router-dom";
+﻿import { Navigate } from "react-router-dom";
 import { useContext } from "react";
 import { AuthContext } from "../../context/AuthContext";
+import { getHomeRouteForUser } from "../../utils/roleUtils";
 
-const AuthenticatedRoute = ({ children }) => {
-  const auth = useContext(AuthContext);
+const AuthenticatedRoute = ({ children }: { children: any }) => {
+  const auth = useContext(AuthContext) as any;
 
   if (!auth) {
     return null;
   }
 
-  const {
-    isAuthenticated,
-    isProfileComplete,
-  } = auth;
+  const { isAuthenticated, isProfileComplete, user } = auth;
 
   if (!isAuthenticated()) {
     return <Navigate to="/" replace />;
   }
 
-  // L'utilisateur est déjà complet :
-  // inutile de lui afficher RegisterComplete.
+  // L'utilisateur est déjà complet : rediriger selon son rôle.
   if (isProfileComplete) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getHomeRouteForUser(user)} replace />;
   }
 
   return children;

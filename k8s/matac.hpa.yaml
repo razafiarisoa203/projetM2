@@ -1,13 +1,13 @@
-apiVersion: autoscaling/v2
+﻿apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: matac-hpa
+  name: SIG-Urbain-hpa
   namespace: ${NAMESPACE}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: matac
+    name: SIG-Urbain
   minReplicas: 1
   maxReplicas: 5
   metrics:
@@ -23,3 +23,4 @@ spec:
       target:
         type: Utilization
         averageUtilization: 80
+

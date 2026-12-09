@@ -1,6 +1,6 @@
 // src/utils/alignmentNotifications.js
 
-const ORG_NAME = 'MATAC'; // remplace par 'MATAC' si besoin
+const ORG_NAME = "Service d'Urbanisme";
 
 // Date du jour au format jj/mm/aaaa
 export const formatToday = () => new Date().toLocaleDateString('fr-FR');

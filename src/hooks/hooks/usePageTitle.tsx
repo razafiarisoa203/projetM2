@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 const usePageTitle = (title) => {
   useEffect(() => {
-    document.title = title ? `${title} - MATAC` : 'MATAC';
+    document.title = title ? `${title} - SIG Urbain` : 'SIG Urbain';
   }, [title]);
 };
 

@@ -1,6 +1,6 @@
 // src/utils/constructionNotifications.js
 
-const ORG_NAME = 'MATAC';
+const ORG_NAME = "Service d'Urbanisme";
 
 // Date du jour au format jj/mm/aaaa
 export const formatToday = () => new Date().toLocaleDateString('fr-FR');

@@ -1,16 +1,16 @@
 import axiosConfig from "./axios.config";
 import { getAppToken } from "./tokenStorage";
 
-const APP_ID = 15;
+const APP_ID = Number(import.meta.env.VITE_APP_ID) || 15;
 
 // Service pour la gestion des rôles
 export const roleService = {
-  // Récupérer tous les rôles pour l'application MATAC
-  async getRoles() {
+  // Récupérer tous les rôles pour l'application
+  async getRoles(appId = APP_ID) {
     try {
       const token = getAppToken();
       if (!token) throw new Error('Non authentifié');
-      const response = await axiosConfig.get(`serviceauth/roles/application/${APP_ID}`, {
+      const response = await axiosConfig.get(`serviceauth/roles/application/${appId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       // Selon le backend, la réponse peut être dans data.data ou juste data
@@ -21,13 +21,13 @@ export const roleService = {
     }
   },
 
-  // Attribuer un rôle à un utilisateur pour l'application MATAC
-  async assignUserRoles(userId, roleIds) {
+  // Attribuer un rôle à un utilisateur pour l'application
+  async assignUserRoles(userId, roleIds, appId = APP_ID) {
     try {
       const token = getAppToken();
       if (!token) throw new Error('Non authentifié');
       if (!userId || !Array.isArray(roleIds) || roleIds.length === 0) throw new Error('userId et roleIds sont requis');
-      const payload = { role_ids: roleIds, application_id: APP_ID };
+      const payload = { role_ids: roleIds, application_id: appId };
       const response = await axiosConfig.post(`serviceauth/users/${userId}/roles`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -38,12 +38,12 @@ export const roleService = {
   },
 
   // Retirer des rôles à un utilisateur
-  async removeUserRoles(userId, roleIds) {
+  async removeUserRoles(userId, roleIds, appId = APP_ID) {
     try {
       const token = getAppToken();
       if (!token) throw new Error('Non authentifié');
       if (!userId || !Array.isArray(roleIds) || roleIds.length === 0) throw new Error('userId et roleIds sont requis');
-      const payload = { role_ids: roleIds, application_id: APP_ID };
+      const payload = { role_ids: roleIds, application_id: appId };
       const response = await axiosConfig.patch(`serviceauth/users/${userId}/roles`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -53,7 +53,7 @@ export const roleService = {
     }
   },
 
-  // Récupérer les rôles d'un utilisateur pour l'application MATAC
+  // Récupérer les rôles d'un utilisateur pour l'application
   async getUserRoles(userId) {
     try {
       if (!userId) {
@@ -66,14 +66,14 @@ export const roleService = {
         throw new Error('Non authentifié');
       }
 
-      const matacAppId = import.meta.env.VITE_APP_ID;
+      const appId = import.meta.env.VITE_APP_ID || APP_ID;
 
       try {
         const response = await axiosConfig.get(
           `serviceauth/users/${userId}/roles`,
           {
             params: {
-              applicationId: matacAppId
+              applicationId: appId
             },
             headers: { Authorization: `Bearer ${token}` }
           }
@@ -94,10 +94,10 @@ export const roleService = {
           role_name: role.role_name || role.name || role.role_name,
           role_slug: role.role_slug || role.slug || '',
           application: role.application || {
-            app_id: role.app_id || role.application_id || matacAppId,
+            app_id: role.app_id || role.application_id || appId,
             app_name: role.app_name || role.application_name || 'Inconnu'
           },
-          application_id: role.application_id || (role.application ? role.application.app_id : null) || matacAppId,
+          application_id: role.application_id || (role.application ? role.application.app_id : null) || appId,
           ...role
         }));
         return roles;
@@ -109,7 +109,7 @@ export const roleService = {
           {
             params: {
               userId: userId,
-              applicationId: matacAppId
+              applicationId: appId
             },
             headers: { Authorization: `Bearer ${token}` }
           }
@@ -131,7 +131,7 @@ export const roleService = {
     }
   },
 
-  // Récupérer tous les utilisateurs avec leurs rôles pour l'application MATAC
+  // Récupérer tous les utilisateurs avec leurs rôles pour l'application
   async getAllUsers() {
     try {
       const token = getAppToken();
@@ -140,8 +140,8 @@ export const roleService = {
         throw new Error('Non authentifié');
       }
 
-      const matacAppId = import.meta.env.VITE_APP_ID;
-      console.log('ID de l\'application MATAC pour le filtrage:', matacAppId);
+      const appId = import.meta.env.VITE_APP_ID;
+      console.log('ID de l\'application pour le filtrage:', appId);
 
       const normalizeUserData = (user) => ({
         id: user.id || user.user_id,
@@ -160,7 +160,7 @@ export const roleService = {
           'serviceauth/users',
           {
             params: {
-              applicationId: matacAppId
+              applicationId: appId
             },
             headers: { Authorization: `Bearer ${token}` },
             timeout: 15000
@@ -267,14 +267,14 @@ export const roleService = {
     }
   },
 
-  async createRole(data) {
+  async createRole(data, appId = APP_ID) {
     try {
       const token = getAppToken();
       if (!token) throw new Error('Non authentifié');
       const payload = {
         role_name: data.role_name,
         role_slug: data.role_slug,
-        app_id: APP_ID 
+        app_id: appId 
       };
       const response = await axiosConfig.post('serviceauth/roles', payload, {
         headers: { Authorization: `Bearer ${token}` }

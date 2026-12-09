@@ -309,7 +309,7 @@ const TerrainDetailPage = () => {
               Terrain n°{terrain.id_terrain}
             </h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Données enregistrées dans MATAC
+              Données enregistrées
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {tags.map((tag) => (

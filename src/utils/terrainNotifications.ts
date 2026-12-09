@@ -1,4 +1,4 @@
-const ORG_NAME = 'MATAC';
+const ORG_NAME = "Service d'Urbanisme";
 
 const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (char) => ({

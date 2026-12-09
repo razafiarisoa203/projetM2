@@ -1,6 +1,6 @@
 // src/services/tariffs/engine/types.ts
 /**
- * Types et interfaces pour le Moteur Universel de Calcul Tarifaire (MATAC)
+ * Types et interfaces pour le Moteur Universel de Calcul Tarifaire
  * Supporte l'ensemble des 16 modes de calcul (A à P).
  */
 

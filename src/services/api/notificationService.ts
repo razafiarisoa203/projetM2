@@ -88,7 +88,7 @@ export const notificationService = {
     }
   },
 
-  async sendNotif({ to, subject, body, fromName = 'MATAC2.0', fromEmail = 'no-reply@gmail.com' }) {
+  async sendNotif({ to, subject, body, fromName = 'SIG Urbain', fromEmail = 'no-reply@gmail.com' }) {
     try {
       const response = await axiosConfig.post(`${BASE_URL}/email/send`, {
         to,

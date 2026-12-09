@@ -1,168 +1,47 @@
-// src/pages/DashboardClient.jsx
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+﻿import { useMemo, useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import HeaderDashboard from "../components/HeaderDashboard";
-import { alignmentService } from "../services/api/alignmentService";
-import { constructionService } from "../services/api/constructionSercvice";
-import { authService } from "../services/api/authService";
+import InfrastructureMap, {
+  STATUS_COLORS,
+  STATUS_LABELS,
+  TYPE_LABELS,
+  type Infrastructure,
+  type InfraStatus,
+  type InfraType,
+} from "../components/dashboard/InfrastructureMap";
 import {
-  Search,
-  FolderClock,
-  FileCheck2,
-  Ruler,
-  Mountain,
+  AlertTriangle,
   Building2,
-  ArrowRight,
-  ArrowUpRight,
-  ChevronRight,
-  ChevronLeft,
-  MoreHorizontal,
-  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  Droplets,
+  Filter,
+  GraduationCap,
+  HeartPulse,
+  Lightbulb,
+  MapPinned,
+  Route,
+  Search,
+  Wrench,
 } from "lucide-react";
 
-/** Fuseau Madagascar — évite le décalage d'heure selon le navigateur */
-const APP_TIMEZONE = "Indian/Antananarivo";
+const DATA: Infrastructure[] = [];
 
-/**
- * Parse la date API comme une heure "mur" de Madagascar (UTC+3),
- * en ignorant le Z trompeur envoyé par l'API.
- * Retourne un objet Date correspondant au vrai instant, ou null.
- */
-const parseApiDate = (dateString) => {
-  if (!dateString) return null;
-  const s = String(dateString).trim();
-
-  const match = s.match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/
-  );
-
-  if (match) {
-    const [, year, month, day, hour, minute, second = "00"] = match;
-    // Heure mur Madagascar (UTC+3) -> instant UTC réel
-    const utcMs = Date.UTC(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hour) - 3,
-      Number(minute),
-      Number(second)
-    );
-    return new Date(utcMs);
-  }
-
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d;
-};
-
-/**
- * Affiche la date API sans conversion de fuseau.
- * Ex: "2026-10-16T22:13:51.334Z" → "16/10/2026 22:13:51"
- */
-const formatDate = (dateString) => {
-  if (!dateString) return "N/A";
-
-  const s = String(dateString).trim();
-
-  const match = s.match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/
-  );
-
-  if (match) {
-    const [, year, month, day, hour, minute, second = "00"] = match;
-    return `${day}/${month}/${year} ${hour}:${minute}:${second}`;
-  }
-
-  const d = new Date(s);
-  if (Number.isNaN(d.getTime())) return "N/A";
-  return d
-    .toLocaleString("fr-FR", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-      timeZone: "UTC",
-    })
-    .replace(",", "");
-};
-
-/** Affiche une date relative simple (ex: "Il y a 2 heures") */
-const formatRelativeDate = (dateString) => {
-  if (!dateString) return "N/A";
-
-  const d = parseApiDate(dateString);
-  if (!d) return formatDate(dateString);
-
-  const now = new Date();
-  // Jamais de valeur négative (décalage d'horloge possible)
-  const diffMs = Math.max(0, now - d);
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffH = Math.floor(diffMs / 3600000);
-  const diffD = Math.floor(diffMs / 86400000);
-
-  if (diffMin < 1) return "À l'instant";
-  if (diffMin < 60) return `Il y a ${diffMin} min`;
-  if (diffH < 24) return `Il y a ${diffH} heure${diffH > 1 ? "s" : ""}`;
-  if (diffD === 1) {
-    const hhmm = d.toLocaleTimeString("fr-FR", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZone: APP_TIMEZONE,
-    });
-    return `Hier à ${hhmm}`;
-  }
-  if (diffD < 7) return `Il y a ${diffD} jours`;
-  return formatDate(dateString);
-};
-
-const normalizeStatus = (status) =>
-  String(status ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[_-]+/g, " ")
-    .trim();
-
-const getStatusCategory = (status) => {
-  const normalized = normalizeStatus(status);
-  if (!normalized) return "unknown";
-  if (normalized.includes("rejet") || normalized.includes("refus")) {
-    return "rejected";
-  }
-  if (normalized.includes("attente")) return "pending";
-  if (normalized.includes("cours")) return "in_progress";
-  if (normalized.includes("recu")) return "received";
-  if (
-    normalized.includes("approuv") ||
-    normalized.includes("valid") ||
-    normalized === "traite" ||
-    normalized.startsWith("traite ") ||
-    normalized.includes("delivr")
-  ) {
-    return "approved";
-  }
-  return "unknown";
+const typeIcon: Record<InfraType, any> = {
+  voirie: Route,
+  eclairage: Lightbulb,
+  eau: Droplets,
+  education: GraduationCap,
+  sante: HeartPulse,
 };
 
 const DashboardClient = () => {
-  const [alignments, setAlignments] = useState([]);
-  const [constructions, setConstructions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("tous");
-  const [selectedType, setSelectedType] = useState("tous");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
-  const [showAll, setShowAll] = useState(false); // false = 5 récentes, true = tout + pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const navigate = useNavigate();
-
-  const itemsPerPage = 5;
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"tous" | InfraStatus>("tous");
+  const [typeFilter, setTypeFilter] = useState<"tous" | InfraType>("tous");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 1024);
@@ -175,562 +54,265 @@ const DashboardClient = () => {
     if (isMobile) setIsSidebarOpen((prev) => !prev);
   };
 
-  const userData = authService.getUserInfo();
-  const id_citizen = userData?.id_citizen;
-  const mandataireId = id_citizen;
+  const filtered = useMemo(() => {
+    return DATA.filter((d) => {
+      const q = search.toLowerCase().trim();
+      const matchesSearch = !q || d.name.toLowerCase().includes(q) || d.commune.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === "tous" || d.status === statusFilter;
+      const matchesType = typeFilter === "tous" || d.type === typeFilter;
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [search, statusFilter, typeFilter]);
 
-  const fetchAlignments = async () => {
-    try {
-      const data = await alignmentService.getAllAlignment();
-      setAlignments(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.message || "Erreur de récupération des alignements");
-      console.error("Erreur:", err);
-    }
-  };
-
-  const fetchConstructions = async () => {
-    try {
-      if (!mandataireId) {
-        setConstructions([]);
-        return;
-      }
-      const list =
-        await constructionService.getConstructionMandataire(mandataireId);
-      setConstructions(Array.isArray(list) ? list : []);
-    } catch (err) {
-      setError(
-        err.message || "Erreur de récupération des permis de construction"
-      );
-      console.error("Erreur:", err);
-    }
-  };
+  const selected = useMemo(() => DATA.find((d) => d.id === selectedId) || filtered[0] || null, [selectedId, filtered]);
 
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setError("");
-      try {
-        await Promise.all([fetchAlignments(), fetchConstructions()]);
-      } catch (err) {
-        setError("Erreur lors du chargement des données");
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
+    if (selectedId && !filtered.some((f) => f.id === selectedId)) {
+      setSelectedId(filtered[0]?.id ?? null);
+    }
+  }, [filtered, selectedId]);
+
+  const stats = useMemo(() => {
+    const total = DATA.length;
+    const critique = DATA.filter((d) => d.status === "critique").length;
+    const surveiller = DATA.filter((d) => d.status === "a_surveiller").length;
+    const fonctionnel = DATA.filter((d) => d.status === "fonctionnel").length;
+    const taux = total > 0 ? Math.round((fonctionnel / total) * 100) : 0;
+    return { total, critique, surveiller, fonctionnel, taux };
   }, []);
 
-  // Badge de statut (pastille colorée, comme sur le design)
-  const getStatusBadge = (status) => {
-    const category = getStatusCategory(status);
-
-    let config = {
-      bg: "bg-gray-100 dark:bg-gray-700",
-      text: "text-gray-700 dark:text-gray-300",
-      dot: "bg-gray-400",
-      label: status || "Inconnu",
-    };
-
-    if (category === "in_progress" || category === "received") {
-      config = {
-        bg: "bg-amber-50 dark:bg-amber-900/30",
-        text: "text-amber-800 dark:text-amber-300",
-        dot: "bg-amber-500",
-        label: "En cours",
-      };
-    } else if (category === "approved") {
-      config = {
-        bg: "bg-emerald-50 dark:bg-emerald-900/30",
-        text: "text-emerald-700 dark:text-emerald-300",
-        dot: "bg-emerald-500",
-        label: "Validé",
-      };
-    } else if (category === "rejected") {
-      config = {
-        bg: "bg-red-50 dark:bg-red-900/30",
-        text: "text-red-700 dark:text-red-300",
-        dot: "bg-red-500",
-        label: "Rejeté",
-      };
-    } else if (category === "pending") {
-      config = {
-        bg: "bg-blue-50 dark:bg-blue-900/30",
-        text: "text-blue-700 dark:text-blue-300",
-        dot: "bg-blue-500",
-        label: "En attente",
-      };
-    }
-
-    return (
-      <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${config.bg} ${config.text}`}
-      >
-        <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} />
-        {config.label}
-      </span>
-    );
-  };
-
-  // Fusion alignements + constructions
-  const getAllRequests = () => {
-    const alignmentRequests = alignments.map((alignment) => ({
-      id: alignment.id_align,
-      reference: `AL-${String(alignment.id_align).padStart(4, "0")}`,
-      type: "Alignement",
-      typeKey: "alignment",
-      nom:
-        alignment.nom_demandaire ||
-        alignment.qualite_demandeur ||
-        "N/A",
-      date: alignment.created_at,
-      status: alignment.statut_alignement || alignment.status || "",
-      data: alignment,
+  const byType = useMemo(() => {
+    const types: InfraType[] = ["voirie", "eclairage", "eau", "education", "sante"];
+    return types.map((t) => ({
+      type: t,
+      total: DATA.filter((d) => d.type === t).length,
+      critiques: DATA.filter((d) => d.type === t && d.status === "critique").length,
     }));
+  }, []);
 
-    const constructionRequests = constructions.map((construction) => ({
-      id: construction.id_const,
-      reference: `PC-${String(construction.id_const).padStart(4, "0")}`,
-      type: "Construction",
-      typeKey: "construction",
-      nom: construction.nomProprietaire || "N/A",
-      date: construction.created_at,
-      status: construction.statut_construction || construction.status || "",
-      data: construction,
-    }));
+  const priorities = useMemo(() => {
+    return [...DATA]
+      .filter((d) => d.status !== "fonctionnel")
+      .sort((a, b) => {
+        const p = { Haute: 0, Moyenne: 1, Basse: 2 };
+        if (a.status !== b.status) return a.status === "critique" ? -1 : 1;
+        return p[a.priority] - p[b.priority];
+      })
+      .slice(0, 5);
+  }, []);
 
-    return [...alignmentRequests, ...constructionRequests].sort(
-      (a, b) =>
-        (parseApiDate(b.date)?.getTime() || 0) -
-        (parseApiDate(a.date)?.getTime() || 0)
-    );
-  };
+  const statCards = [
+    { label: "Infrastructures suivies", value: stats.total, icon: Building2, color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-900/30" },
+    { label: "État critique", value: stats.critique, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50 dark:bg-red-900/30" },
+    { label: "À surveiller", value: stats.surveiller, icon: Clock3, color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-900/30" },
+    { label: "Taux fonctionnel", value: `${stats.taux}%`, icon: CheckCircle2, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-900/30" },
+  ];
 
-  const allRequests = getAllRequests();
-
-  const filteredRequests = allRequests.filter((request) => {
-    const matchesSearch =
-      !searchTerm ||
-      request.reference?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.nom?.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const statusCategory = getStatusCategory(request.status);
-    const matchesStatus =
-      selectedStatus === "tous" ||
-      (selectedStatus === "en_cours" &&
-        ["in_progress", "received"].includes(statusCategory)) ||
-      (selectedStatus === "valide" && statusCategory === "approved") ||
-      (selectedStatus === "rejete" && statusCategory === "rejected");
-
-    const matchesType =
-      selectedType === "tous" || request.typeKey === selectedType;
-
-    return matchesSearch && matchesStatus && matchesType;
-  });
-
-  // Stats
-  const stats = {
-    dossiersEnAttente: allRequests.filter((request) =>
-      ["pending", "in_progress", "received"].includes(
-        getStatusCategory(request.status)
-      )
-    ).length,
-    permisDelivres: constructions.filter(
-      (construction) =>
-        getStatusCategory(
-          construction.statut_construction || construction.status
-        ) === "approved"
-    ).length,
-    alignementsValides: alignments.filter(
-      (alignment) =>
-        getStatusCategory(
-          alignment.statut_alignement || alignment.status
-        ) === "approved"
-    ).length,
-    remblayages: 0,
-  };
-
-  // Affichage : 5 récentes OU tout avec pagination
-  const totalPages = Math.ceil(filteredRequests.length / itemsPerPage) || 1;
-  const startIndex = (currentPage - 1) * itemsPerPage;
-
-  const displayedRequests = showAll
-    ? filteredRequests.slice(startIndex, startIndex + itemsPerPage)
-    : filteredRequests.slice(0, 5);
-
-  // Reset page quand on change de filtre / recherche
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, selectedStatus, selectedType]);
-
-  const handleVoirTout = () => {
-    setShowAll(true);
-    setCurrentPage(1);
-  };
-
-  const handleVoirMoins = () => {
-    setShowAll(false);
-    setCurrentPage(1);
-  };
-
-  /* ---------- Layout commun (sidebar + header fixes) ---------- */
-  const Shell = ({ children }) => (
+  return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-300">
-      <Sidebar
-        isSidebarOpen={isSidebarOpen}
-        toggleSidebar={toggleSidebar}
-        isMobile={isMobile}
-      />
-
-      {isMobile && isSidebarOpen && (
-        <div
-          onClick={toggleSidebar}
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
-        />
-      )}
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isMobile={isMobile} />
+      {isMobile && isSidebarOpen && <div onClick={toggleSidebar} className="fixed inset-0 bg-black/40 z-30 lg:hidden" />}
 
       <div className="lg:ml-64 flex-1 min-w-0 flex flex-col">
-        <HeaderDashboard
-          toggleSidebar={toggleSidebar}
-          isSidebarOpen={isSidebarOpen}
-          isMobile={isMobile}
-        />
-        {children}
-      </div>
-    </div>
-  );
+        <HeaderDashboard toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} isMobile={isMobile} />
 
-  if (loading) {
-    return (
-      <Shell>
         <main className="flex-1 pt-[72px]">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#269745] mx-auto" />
-              <p className="mt-4 text-gray-600 dark:text-gray-400">
-                Chargement des demandes...
-              </p>
+          <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Aide à la décision</p>
+                <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Tableau de bord des infrastructures urbaines</h1>
+                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Visualisez l'état du réseau, localisez les points critiques et priorisez les interventions.</p>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                {DATA.length} infrastructure(s)
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {statCards.map((s) => (
+                <div key={s.label} className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 px-5 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{s.label}</p>
+                      <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tracking-tight">{s.value}</p>
+                    </div>
+                    <div className={`p-2.5 rounded-xl ${s.bg} ${s.color}`}>
+                      <s.icon className="w-5 h-5" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-[1.7fr_1fr] gap-6">
+              <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 overflow-hidden">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+                  <div className="flex items-center gap-2">
+                    <MapPinned className="w-5 h-5 text-emerald-600" />
+                    <div>
+                      <h2 className="text-base font-semibold text-gray-900 dark:text-white">Carte des infrastructures</h2>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Cliquez un point pour voir le détail</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] text-gray-600 dark:text-gray-300">
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:STATUS_COLORS.fonctionnel}} />Fonctionnel</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:STATUS_COLORS.a_surveiller}} />À surveiller</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:STATUS_COLORS.critique}} />Critique</span>
+                  </div>
+                </div>
+
+                <div className="p-3 sm:p-4">
+                  <div className="flex flex-col md:flex-row gap-3 mb-3">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une infrastructure ou une commune..."
+                        className="w-full h-10 pl-9 pr-3 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 outline-none focus:ring-2 focus:ring-emerald-500/30" />
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="relative">
+                        <Filter className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="h-10 pl-8 pr-3 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200">
+                          <option value="tous">Tous les états</option>
+                          <option value="fonctionnel">Fonctionnel</option>
+                          <option value="a_surveiller">À surveiller</option>
+                          <option value="critique">Critique</option>
+                        </select>
+                      </div>
+                      <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as any)} className="h-10 px-3 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200">
+                        <option value="tous">Tous les types</option>
+                        <option value="voirie">Voirie</option>
+                        <option value="eclairage">Éclairage</option>
+                        <option value="eau">Eau</option>
+                        <option value="education">Éducation</option>
+                        <option value="sante">Santé</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <InfrastructureMap items={filtered} selectedId={selected?.id ?? null} onSelect={(it) => setSelectedId(it.id)} height="420px" />
+                  <p className="mt-2 text-[11px] text-gray-400">{filtered.length} élément(s) affiché(s) sur {DATA.length}</p>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 p-5">
+                  <h2 className="text-base font-semibold text-gray-900 dark:text-white">Détail de l'infrastructure</h2>
+                  {selected ? (
+                    <div className="mt-4 space-y-4">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+                          {(() => { const Icon = typeIcon[selected.type]; return <Icon className="w-5 h-5" />; })()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-gray-900 dark:text-white leading-snug">{selected.name}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{selected.commune}</p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-lg bg-gray-50 dark:bg-gray-900/60 p-3">
+                          <p className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Type</p>
+                          <p className="mt-1 font-medium text-gray-900 dark:text-white">{TYPE_LABELS[selected.type]}</p>
+                        </div>
+                        <div className="rounded-lg bg-gray-50 dark:bg-gray-900/60 p-3">
+                          <p className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Priorité</p>
+                          <p className={`mt-1 font-medium ${selected.priority === "Haute" ? "text-red-600" : selected.priority === "Moyenne" ? "text-amber-600" : "text-gray-700 dark:text-gray-200"}`}>{selected.priority}</p>
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-gray-50 dark:bg-gray-900/60 p-3">
+                        <p className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">État</p>
+                        <div className="mt-2 inline-flex items-center gap-2">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[selected.status] }} />
+                          <span className="text-sm font-medium text-gray-900 dark:text-white">{STATUS_LABELS[selected.status]}</span>
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-gray-50 dark:bg-gray-900/60 p-3">
+                        <p className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Diagnostic</p>
+                        <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{selected.detail}</p>
+                      </div>
+                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-900/20 p-3">
+                        <p className="text-[11px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Action recommandée</p>
+                        <p className="mt-1 text-sm text-emerald-900 dark:text-emerald-100">
+                          {selected.status === "critique" ? "Planifier une intervention prioritaire et sécuriser la zone." : selected.status === "a_surveiller" ? "Programmer une inspection et prévoir un budget de maintenance." : "Aucune action urgente. Maintenir le suivi périodique."}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-sm text-gray-500">Aucune infrastructure sélectionnée.</p>
+                  )}
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 p-5">
+                  <h2 className="text-base font-semibold text-gray-900 dark:text-white">Répartition par type</h2>
+                  <div className="mt-4 space-y-3">
+                    {byType.map((t) => {
+                      const Icon = typeIcon[t.type];
+                      const pct = DATA.length > 0 ? Math.round((t.total / DATA.length) * 100) : 0;
+                      return (
+                        <div key={t.type}>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="inline-flex items-center gap-2 text-gray-700 dark:text-gray-300"><Icon className="w-4 h-4 text-gray-500" />{TYPE_LABELS[t.type]}</span>
+                            <span className="text-gray-500 dark:text-gray-400">{t.total} <span className="text-red-500">{t.critiques ? `· ${t.critiques} crit.` : ""}</span></span>
+                          </div>
+                          <div className="mt-1.5 h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+                            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 overflow-hidden">
+              <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+                <div className="flex items-center gap-2">
+                  <Wrench className="w-5 h-5 text-emerald-600" />
+                  <div>
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white">Priorités d'intervention</h2>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Infrastructures nécessitant une action, classées par urgence</p>
+                  </div>
+                </div>
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{priorities.length} éléments</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 dark:bg-gray-700/40 text-left">
+                      <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Infrastructure</th>
+                      <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Type</th>
+                      <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Commune</th>
+                      <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">État</th>
+                      <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Priorité</th>
+                      <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Action recommandée</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                    {priorities.map((item) => (
+                      <tr key={item.id} onClick={() => setSelectedId(item.id)} className={`cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors ${selectedId === item.id ? "bg-emerald-50/50 dark:bg-emerald-900/10" : ""}`}>
+                        <td className="px-5 py-3 font-medium text-gray-900 dark:text-white">{item.name}</td>
+                        <td className="px-5 py-3 text-gray-600 dark:text-gray-300">{TYPE_LABELS[item.type]}</td>
+                        <td className="px-5 py-3 text-gray-600 dark:text-gray-300">{item.commune}</td>
+                        <td className="px-5 py-3">
+                          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ backgroundColor: `${STATUS_COLORS[item.status]}1A`, color: STATUS_COLORS[item.status] }}>
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[item.status] }} />
+                            {STATUS_LABELS[item.status]}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3">
+                          <span className={`text-xs font-semibold ${item.priority === "Haute" ? "text-red-600" : item.priority === "Moyenne" ? "text-amber-600" : "text-gray-600 dark:text-gray-300"}`}>{item.priority}</span>
+                        </td>
+                        <td className="px-5 py-3 text-gray-600 dark:text-gray-300">{item.status === "critique" ? "Intervention prioritaire" : "Inspection & maintenance planifiée"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </main>
-      </Shell>
-    );
-  }
-
-  const statCards = [
-    { title: "Dossiers en attente", value: stats.dossiersEnAttente, icon: FolderClock },
-    { title: "Permis délivrés", value: stats.permisDelivres, icon: FileCheck2 },
-    { title: "Alignements validés", value: stats.alignementsValides, icon: Ruler },
-    { title: "Remblayages", value: stats.remblayages, icon: Mountain },
-  ];
-
-  const quickCards = [
-    {
-      title: "Alignement",
-      description: "Consulter les certificats et les demandes",
-      icon: Ruler,
-      path: "/alignement-list",
-    },
-    {
-      title: "Permis de Construire",
-      description: "Retrouver les autorisations de construction",
-      icon: Building2,
-      path: "/permis-list",
-    },
-    {
-      title: "Permis de Remblayage",
-      description: "Accéder au registre des demandes",
-      icon: Mountain,
-      path: "/permis-remblai",
-    },
-  ];
-
-  const thClass =
-    "px-6 py-4 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider";
-
-  const selectClass =
-    "h-10 px-3 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-[#269745]/30 outline-none";
-
-  return (
-    <Shell>
-      <main className="flex-1 pt-[72px]">
-        <div className="px-4 sm:px-8 lg:px-12 py-10 space-y-8">
-          {/* ——— Titre ——— */}
-          <div>
-            <h1 className="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-white tracking-tight">
-              Bienvenue dans l'Archive Numérique
-            </h1>
-            <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-              Gestion centralisée des autorisations d'urbanisme à Madagascar
-            </p>
-          </div>
-
-          {/* ——— Stats Cards ——— */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {statCards.map((stat) => (
-              <div
-                key={stat.title}
-                className="bg-white dark:bg-gray-800 rounded-2xl px-6 py-5 border border-gray-200/70 dark:border-gray-700 min-h-[128px] flex flex-col justify-between"
-              >
-                <div className="flex items-start justify-between">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">
-                    {stat.title}
-                  </span>
-                  <stat.icon className="w-5 h-5 text-[#269745]" />
-                </div>
-                <p className="text-4xl font-bold text-gray-900 dark:text-white tracking-tight">
-                  {stat.value.toLocaleString()}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* Erreur */}
-          {error && (
-            <div className="bg-red-50 dark:bg-red-900/30 border-l-4 border-red-500 p-4 rounded-r-lg">
-              <div className="flex">
-                <AlertCircle className="h-5 w-5 text-red-500 dark:text-red-400 flex-shrink-0" />
-                <div className="ml-3">
-                  <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
-                  <button
-                    onClick={() => {
-                      fetchAlignments();
-                      fetchConstructions();
-                    }}
-                    className="mt-2 text-sm text-red-600 dark:text-red-400 hover:underline font-medium"
-                  >
-                    Réessayer
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ——— Tableau Demandes Récentes / Toutes ——— */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/70 dark:border-gray-700 overflow-hidden">
-            <div className="flex items-center justify-between gap-4 px-6 py-6">
-              <h2 className="text-2xl font-semibold text-gray-900 dark:text-white tracking-tight">
-                {showAll ? "Toutes les demandes" : "Demandes Récentes"}
-              </h2>
-
-              {showAll ? (
-                <button
-                  onClick={handleVoirMoins}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#269745] hover:text-[#1e7a38] transition-colors"
-                >
-                  Voir moins
-                  <ArrowRight className="w-4 h-4 rotate-180" />
-                </button>
-              ) : (
-                <button
-                  onClick={handleVoirTout}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#269745] hover:text-[#1e7a38] transition-colors"
-                >
-                  Voir tout
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Barre de filtres (compacte) */}
-            <div className="flex flex-col md:flex-row gap-3 px-6 pb-5">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Rechercher un dossier..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full h-10 pl-9 pr-4 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm placeholder:text-gray-400 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-[#269745]/30 outline-none"
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                  className={`${selectClass} min-w-[130px]`}
-                >
-                  <option value="tous">Statut Tous</option>
-                  <option value="en_cours">En cours</option>
-                  <option value="valide">Validé</option>
-                  <option value="rejete">Rejeté</option>
-                </select>
-
-                <select
-                  value={selectedType}
-                  onChange={(e) => setSelectedType(e.target.value)}
-                  className={`${selectClass} min-w-[130px]`}
-                >
-                  <option value="tous">Type Tous</option>
-                  <option value="alignment">Alignement</option>
-                  <option value="construction">Construction</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-700/40">
-                    <th className={thClass}>Référence</th>
-                    <th className={thClass}>Demandeur</th>
-                    <th className={`${thClass} hidden sm:table-cell`}>Type</th>
-                    <th className={`${thClass} hidden md:table-cell`}>Date</th>
-                    <th className={thClass}>Statut</th>
-                    <th className={`${thClass} text-right`}>
-                      {/* Actions */}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                  {displayedRequests.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-6 py-12 text-center text-gray-400 dark:text-gray-500"
-                      >
-                        Aucune demande trouvée
-                      </td>
-                    </tr>
-                  ) : (
-                    displayedRequests.map((request) => (
-                      <tr
-                        key={`${request.typeKey}-${request.id}`}
-                        className="hover:bg-gray-50/70 dark:hover:bg-gray-700/40 transition-colors"
-                      >
-                        <td className="px-6 py-5 whitespace-nowrap">
-                          <span className="font-mono text-[13px] font-medium text-[#269745]">
-                            {request.reference}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap text-gray-900 dark:text-white">
-                          {request.nom}
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap text-gray-900 dark:text-gray-200 hidden sm:table-cell">
-                          {request.type}
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap text-gray-500 dark:text-gray-400 hidden md:table-cell">
-                          {formatRelativeDate(request.date)}
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap">
-                          {getStatusBadge(request.status)}
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap text-right">
-                          <button
-                            onClick={() => {
-                              if (request.typeKey === "alignment") {
-                                navigate(`/alignment-details/${request.id}`);
-                              } else {
-                                navigate(`/permis-details/${request.id}`);
-                              }
-                            }}
-                            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors"
-                            aria-label="Voir les détails"
-                          >
-                            <MoreHorizontal className="w-5 h-5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination — visible uniquement en mode "Voir tout" */}
-            {showAll && filteredRequests.length > 0 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 border-t border-gray-100 dark:border-gray-700">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Affichage de{" "}
-                  <span className="font-medium text-gray-700 dark:text-gray-300">
-                    {startIndex + 1}
-                  </span>
-                  –
-                  <span className="font-medium text-gray-700 dark:text-gray-300">
-                    {Math.min(startIndex + itemsPerPage, filteredRequests.length)}
-                  </span>{" "}
-                  sur{" "}
-                  <span className="font-medium text-gray-700 dark:text-gray-300">
-                    {filteredRequests.length.toLocaleString()}
-                  </span>{" "}
-                  demandes
-                </p>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                    className="h-8 w-8 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-
-                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`h-8 w-8 flex items-center justify-center rounded-lg text-sm font-medium transition-colors ${
-                          currentPage === pageNum
-                            ? "bg-[#269745] text-white"
-                            : "border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    onClick={() =>
-                      setCurrentPage((p) => Math.min(totalPages, p + 1))
-                    }
-                    disabled={currentPage === totalPages}
-                    className="h-8 w-8 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* ——— Cartes d'accès rapide ——— */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {quickCards.map((card) => (
-              <button
-                key={card.title}
-                onClick={() => navigate(card.path)}
-                className="bg-white dark:bg-gray-800 rounded-2xl px-6 py-5 border border-gray-200/70 dark:border-gray-700 text-left hover:shadow-md hover:border-[#269745]/40 transition-all group"
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <card.icon className="w-6 h-6 text-[#269745]" />
-                  <ArrowUpRight className="w-4 h-4 text-gray-500 dark:text-gray-400 group-hover:text-[#269745] transition-colors" />
-                </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-                  {card.title}
-                </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {card.description}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
-      </main>
-    </Shell>
+      </div>
+    </div>
   );
 };
 

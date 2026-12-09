@@ -1,5 +1,5 @@
 // src/components/alignements/PaymentNoticeModal.tsx
-// Modal compact d'affichage de l'Avis de paiement (respectant le design et la typographie MATAC)
+// Modal compact d'affichage de l'Avis de paiement
 // pour éviter un long défilement vertical dans le récapitulatif, avec impression A4 isolée.
 
 import React from 'react';
@@ -38,7 +38,7 @@ export const PaymentNoticeModal: React.FC<PaymentNoticeModalProps> = ({
       aria-label="Avis de paiement"
     >
       <div className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-2xl">
-        {/* En-tête modal aligné au design MATAC */}
+        {/* En-tête modal */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/80">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 shrink-0 rounded-md bg-green-50 dark:bg-green-900/30 text-[#269745] flex items-center justify-center">

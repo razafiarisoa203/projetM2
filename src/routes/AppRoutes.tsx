@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
+﻿import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useContext, useEffect } from "react";
 
 // Auth SSO
@@ -34,11 +34,17 @@ import TerrainAddByReferencePage from '../pages/Terrain/TerrainAddByReferencePag
 import AdminDashboard from "../pages/Admin/AdminDashboard";
 import UsersList from "../components/Users/UsersList";
 import RoleManagement from "../pages/RoleAppli/Role";
+import SuperAdminUsers from "../role/superadmin/SuperAdminUsers";
+import SuperAdminRoles from "../role/superadmin/SuperAdminRoles";
+import SuperAdminPermissions from "../role/superadmin/SuperAdminPermissions";
+import SuperAdminAudit from "../role/superadmin/SuperAdminAudit";
+import AccessPending from "../pages/Authentification/AccessPending";
 
-// Route protégée (vérifie le JWT via /serviceauth/auth/verify-token)
+// Route protǸgǸe (vǸrifie le JWT via /serviceauth/auth/verify-token)
 import PrivateRoute from "../components/auth/PrivateRoute";
 import AuthenticatedRoute from "../components/auth/AuthenticatedRoute";
 import ProfileRequiredRoute from "../components/auth/ProfileRequiredRoute";
+import SuperAdminRoute from "../components/auth/SuperAdminRoute";
 import { AuthContext } from "../context/AuthContext";
 import { getProfileCompletion } from "../utils/profileUtils";
 
@@ -49,7 +55,7 @@ function ProfileVerificationLogger() {
   useEffect(() => {
     const profileStatus = getProfileCompletion(user);
 
-    console.info("[Vérification profil]", {
+    console.info("[VǸrification profil]", {
       page: pathname,
       user_id: profileStatus.user_id,
       id_citizen: profileStatus.id_citizen,
@@ -78,6 +84,16 @@ function App() {
           }
         />
         <Route path="/permis" element={<PermisConstruction />} />
+
+        {/* Acc?s en attente (connect? mais sans r?le) */}
+        <Route
+          path="/acces"
+          element={
+            <ProfileRequiredRoute>
+              <AccessPending />
+            </ProfileRequiredRoute>
+          }
+        />
 
         {/* Protected Routes */}
         <Route
@@ -247,6 +263,41 @@ function App() {
             <ProfileRequiredRoute>
               <RoleManagement />
             </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Superadmin */}
+        <Route path="/superadmin" element={<Navigate to="/superadmin/utilisateurs" replace />} />
+        <Route
+          path="/superadmin/utilisateurs"
+          element={
+            <SuperAdminRoute>
+              <SuperAdminUsers />
+            </SuperAdminRoute>
+          }
+        />
+        <Route
+          path="/superadmin/roles"
+          element={
+            <SuperAdminRoute>
+              <SuperAdminRoles />
+            </SuperAdminRoute>
+          }
+        />
+        <Route
+          path="/superadmin/permissions"
+          element={
+            <SuperAdminRoute>
+              <SuperAdminPermissions />
+            </SuperAdminRoute>
+          }
+        />
+        <Route
+          path="/superadmin/audit"
+          element={
+            <SuperAdminRoute>
+              <SuperAdminAudit />
+            </SuperAdminRoute>
           }
         />
 

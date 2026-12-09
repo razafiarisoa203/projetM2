@@ -1,7 +1,7 @@
 import axiosConfig from "./axios.config";
 import { getAppToken } from "./tokenStorage";
 
-const APP_ID = 15;
+const APP_ID = Number(import.meta.env.VITE_APP_ID) || 15;
 
 export async function getUsers(page = 1, limit = 10, searchTerm = '') {
   try {

@@ -1,29 +1,27 @@
-import { useContext, useEffect } from "react";
+﻿import { useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import keycloak from "../../auth/keycloak";
 import { handleSsoLogin } from "../../auth/ssoFlow";
 import { AuthContext } from "../../context/AuthContext";
+import { getHomeRouteForUser } from "../../utils/roleUtils";
+import { getProfileCompletion } from "../../utils/profileUtils";
 
 /**
  * Page de callback appelée par Keycloak après authentification.
- * Attend que keycloak-js soit bien authentifié (et que le token soit dispo)
- * avant de lancer le flux SSO, pour éviter toute redirection parasite vers
- * la page d'accueil pendant le chargement.
+ * Attend que keycloak-js soit authentifié puis lance le flux SSO.
+ * Après connexion, vérifie le profil et le rôle pour rediriger vers le bon espace.
  */
 export default function Callback() {
   const navigate = useNavigate();
-  const { refreshUser } = useContext(AuthContext);
+  const { refreshUser } = useContext(AuthContext) as any;
 
   useEffect(() => {
     let active = true;
 
     const process = async () => {
-      // Attendre que keycloak-js ait fini de traiter le retour (code/state)
-      // et soit authentifié avec un token disponible.
       const started = Date.now();
       while (!keycloak.authenticated || !keycloak.token) {
         if (!active) return;
-        // Garde-fou : si Keycloak n'a pas authenticifié sous 15s, abandonner.
         if (Date.now() - started > 15000) {
           if (active) navigate("/", { replace: true });
           return;
@@ -33,13 +31,24 @@ export default function Callback() {
 
       try {
         const result = await handleSsoLogin(keycloak.token);
-
         if (!active) return;
+
         if (result.loggedIn) {
-          await refreshUser();
+          const freshUser = await refreshUser();
           if (!active) return;
-          navigate("/register-complete", { replace: true });
-        } else if ("needsCitizenForm" in result) {
+
+          const profileStatus = getProfileCompletion(freshUser);
+          if (!profileStatus.complete) {
+            navigate("/register-complete", { replace: true });
+            return;
+          }
+
+          // Vérification du rôle après connexion
+          navigate(getHomeRouteForUser(freshUser), { replace: true });
+          return;
+        }
+
+        if ("needsCitizenForm" in result) {
           navigate("/register-complete", { replace: true });
         }
       } catch (err) {

@@ -513,7 +513,7 @@ const RegisterComplete = () => {
       /**
        * ----------------------------------------------------------------------
        * ÉTAPE 4
-       * Attribuer le rôle Client MATAC après récupération du JWT applicatif.
+       * Attribuer le rôle Client après récupération du JWT applicatif.
        * Un conflit signifie que le rôle est déjà présent (reprise du parcours).
        * ----------------------------------------------------------------------
        */

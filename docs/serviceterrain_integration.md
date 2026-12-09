@@ -1,96 +1,96 @@
-# Guide d’intégration frontend — Service Terrain
+﻿# Guide dâ€™intÃ©gration frontend â€” Service Terrain
 
-Contrat d’API v1 : enveloppes **JSend** (`status` / `data` / `error` / `meta`) et pagination simple (`search`, `sortBy`, `sortOrder`, `limit`, `page`).
+Contrat dâ€™API v1 : enveloppes **JSend** (`status` / `data` / `error` / `meta`) et pagination simple (`search`, `sortBy`, `sortOrder`, `limit`, `page`).
 
-Ce document est **autonome** : URL, contrat de réponse, validation, références externes, pagination, endpoints, erreurs, types TypeScript, client `fetch`, hooks React Query et checklist.
+Ce document est **autonome** : URL, contrat de rÃ©ponse, validation, rÃ©fÃ©rences externes, pagination, endpoints, erreurs, types TypeScript, client `fetch`, hooks React Query et checklist.
 
 ---
 
-## 1. Accès rapide
+## 1. AccÃ¨s rapide
 
-| Élément | Valeur |
+| Ã‰lÃ©ment | Valeur |
 |---|---|
-| Base URL (développement) | `http://localhost:3004/serviceterrain` |
+| Base URL (dÃ©veloppement) | `http://localhost:3004/serviceterrain` |
 | Base URL (production) | `https://gateway.tsirylab.com/serviceterrain` |
 | Swagger UI | `http://localhost:3004/serviceterrain/docs` |
 | OpenAPI JSON | `http://localhost:3004/serviceterrain/docs-json` |
 | Health check | `GET /serviceterrain/health` |
 | Content-Type | `application/json; charset=utf-8` |
-| Préfixe global | `/serviceterrain` (déjà inclus dans la base URL ci-dessus) |
+| PrÃ©fixe global | `/serviceterrain` (dÃ©jÃ  inclus dans la base URL ci-dessus) |
 
-Toutes les routes ci-dessous sont **relatives à la base URL**. Ne pas ajouter une seconde fois le préfixe.
+Toutes les routes ci-dessous sont **relatives Ã  la base URL**. Ne pas ajouter une seconde fois le prÃ©fixe.
 
-### Résumé des endpoints
+### RÃ©sumÃ© des endpoints
 
-| Méthode | Route | Description | Succès |
+| MÃ©thode | Route | Description | SuccÃ¨s |
 |---|---|---|---|
-| `GET` | `/terrains` | Liste paginée (terrains de l'utilisateur) | `200` |
-| `GET` | `/terrains/all` | Liste paginée de tous les terrains (backoffice) | `200` |
-| `GET` | `/terrains/commune/:communeId` | Liste paginée des terrains d'une commune (interservice) | `200` |
-| `GET` | `/terrain/commune/:communeId/:id_user` | Liste paginée de la commune pour un profil authentifié | `200` |
-| `POST` | `/terrains` | Créer un terrain | `201` |
-| `GET` | `/terrains/:id_terrain` | Détail (`:id_terrain` entier) | `200` |
-| `PATCH` | `/terrains/:id_terrain` | Mise à jour partielle | `200` |
+| `GET` | `/terrains` | Liste paginÃ©e (terrains de l'utilisateur) | `200` |
+| `GET` | `/terrains/all` | Liste paginÃ©e de tous les terrains (backoffice) | `200` |
+| `GET` | `/terrains/commune/:communeId` | Liste paginÃ©e des terrains d'une commune (interservice) | `200` |
+| `GET` | `/terrain/commune/:communeId/:id_user` | Liste paginÃ©e de la commune pour un profil authentifiÃ© | `200` |
+| `POST` | `/terrains` | CrÃ©er un terrain | `201` |
+| `GET` | `/terrains/:id_terrain` | DÃ©tail (`:id_terrain` entier) | `200` |
+| `PATCH` | `/terrains/:id_terrain` | Mise Ã  jour partielle | `200` |
 | `DELETE` | `/terrains/:id_terrain` | Suppression | `200` |
-| `GET` | `/terrains/:id_terrain/documents` | Lister les pièces | `200` |
-| `POST` | `/terrains/:id_terrain/documents` | Ajouter une pièce | `201` |
-| `DELETE` | `/terrains/:id_terrain/documents/:id_document` | Supprimer une pièce | `200` |
-| `GET` | `/terrains/:id_terrain/documents/:id_document/download` | Télécharger une pièce | `200` |
-| `GET` | `/terrains/:id_terrain/documents/:id_document/preview` | Aperçu protégé d’une pièce | `200` |
+| `GET` | `/terrains/:id_terrain/documents` | Lister les piÃ¨ces | `200` |
+| `POST` | `/terrains/:id_terrain/documents` | Ajouter une piÃ¨ce | `201` |
+| `DELETE` | `/terrains/:id_terrain/documents/:id_document` | Supprimer une piÃ¨ce | `200` |
+| `GET` | `/terrains/:id_terrain/documents/:id_document/download` | TÃ©lÃ©charger une piÃ¨ce | `200` |
+| `GET` | `/terrains/:id_terrain/documents/:id_document/preview` | AperÃ§u protÃ©gÃ© dâ€™une piÃ¨ce | `200` |
 | `DELETE` | `/terrains` | Supprimer tous les terrains (backoffice) | `200` |
 | `GET` | `/health` | Health check | `200` |
 
-### Dépendances externes
+### DÃ©pendances externes
 
-Le service valide les références à la création et à la mise à jour. Côté frontend, prévoir les écrans de sélection correspondants :
+Le service valide les rÃ©fÃ©rences Ã  la crÃ©ation et Ã  la mise Ã  jour. CÃ´tÃ© frontend, prÃ©voir les Ã©crans de sÃ©lection correspondants :
 
-| Dépendance | URL configurée (dev) | Utilisation |
+| DÃ©pendance | URL configurÃ©e (dev) | Utilisation |
 |---|---|---|
-| Service Territoire | `https://gateway.tsirylab.com/serviceterritoire-v2` | Commune, région, district, fokontany ; fournit aussi les libellés affichés dans les réponses |
-| Service Topographie | `http://localhost:3003/servicetopographie` | Vérifie `id_topo` via `GET /topos/:id` |
-| Service Domaine | `http://localhost:3002/servicedomaine` | Vérifie `id_domaine` via `GET /domaines/:id` |
-| Service Upload | `UPLOAD_URL` (ex. `http://localhost:5012/serviceupload` en local) | Stocke et sert les binaires des pièces |
+| Service Territoire | `https://gateway.tsirylab.com/serviceterritoire-v2` | Commune, rÃ©gion, district, fokontany ; fournit aussi les libellÃ©s affichÃ©s dans les rÃ©ponses |
+| Service Topographie | `http://localhost:3003/servicetopographie` | VÃ©rifie `id_topo` via `GET /topos/:id` |
+| Service Domaine | `http://localhost:3002/servicedomaine` | VÃ©rifie `id_domaine` via `GET /domaines/:id` |
+| Service Upload | `UPLOAD_URL` (ex. `http://localhost:5012/serviceupload` en local) | Stocke et sert les binaires des piÃ¨ces |
 
-Si une URL d’un service externe nécessaire aux références de terrain n’est pas configurée ou si ce service est injoignable, le terrain renvoie `502 BAD_GATEWAY`.
+Si une URL dâ€™un service externe nÃ©cessaire aux rÃ©fÃ©rences de terrain nâ€™est pas configurÃ©e ou si ce service est injoignable, le terrain renvoie `502 BAD_GATEWAY`.
 
-`UPLOAD_URL` doit être configurée dans l’environnement de `serviceterrain` et pointer vers une adresse **joignable depuis le processus/container terrain**, terminant par `/serviceupload`. En réseau Docker, utiliser le nom DNS du service (ex. `http://serviceupload:5012/serviceupload`), pas `localhost` sauf si les deux services partagent réellement le même hôte réseau. Si cette variable manque, le téléchargement/aperçu renvoie `503 SERVICE_UNAVAILABLE`; si le service upload ne répond pas, l’erreur est journalisée et remontée comme `503` ou `502` selon le cas. L’aperçu intégré accepte les PDF, PNG, JPEG, GIF et WEBP; les autres formats doivent être téléchargés.
+`UPLOAD_URL` doit Ãªtre configurÃ©e dans lâ€™environnement de `serviceterrain` et pointer vers une adresse **joignable depuis le processus/container terrain**, terminant par `/serviceupload`. En rÃ©seau Docker, utiliser le nom DNS du service (ex. `http://serviceupload:5012/serviceupload`), pas `localhost` sauf si les deux services partagent rÃ©ellement le mÃªme hÃ´te rÃ©seau. Si cette variable manque, le tÃ©lÃ©chargement/aperÃ§u renvoie `503 SERVICE_UNAVAILABLE`; si le service upload ne rÃ©pond pas, lâ€™erreur est journalisÃ©e et remontÃ©e comme `503` ou `502` selon le cas. Lâ€™aperÃ§u intÃ©grÃ© accepte les PDF, PNG, JPEG, GIF et WEBP; les autres formats doivent Ãªtre tÃ©lÃ©chargÃ©s.
 
-La protection `x-api-key` générale est désactivée par défaut. Pour la route `GET /terrains/commune/:communeId`, `API_KEYS_SERVICETERRAIN` est facultative : si une ou plusieurs clés (au moins 32 caractères) sont configurées, l'appelant doit envoyer une valeur correspondante dans `x-api-key`; si aucune clé n'est configurée, la route accepte l'appel sans clé. `servicealignement` envoie `TERRAIN_SERVICE_API_KEY` lorsqu'elle est définie. Plusieurs clés séparées par des virgules sont permises pour leur rotation.
+La protection `x-api-key` gÃ©nÃ©rale est dÃ©sactivÃ©e par dÃ©faut. Pour la route `GET /terrains/commune/:communeId`, `API_KEYS_SERVICETERRAIN` est facultative : si une ou plusieurs clÃ©s (au moins 32 caractÃ¨res) sont configurÃ©es, l'appelant doit envoyer une valeur correspondante dans `x-api-key`; si aucune clÃ© n'est configurÃ©e, la route accepte l'appel sans clÃ©. `servicealignement` envoie `TERRAIN_SERVICE_API_KEY` lorsqu'elle est dÃ©finie. Plusieurs clÃ©s sÃ©parÃ©es par des virgules sont permises pour leur rotation.
 
-La route `GET /terrain/commune/:communeId/:id_user` est destinée au frontend MATAC Commune. Elle exige le Bearer de la session, vérifie le profil avec `AUTH_PROFILE_URL`, puis compare `id_user` et `communeId` aux valeurs du profil. Elle ne demande pas de clé interservice au navigateur. Configurer `AUTH_PROFILE_URL` dans l’environnement de `serviceterrain`.
+La route `GET /terrain/commune/:communeId/:id_user` est destinÃ©e au frontend SIG-Urbain Commune. Elle exige le Bearer de la session, vÃ©rifie le profil avec `AUTH_PROFILE_URL`, puis compare `id_user` et `communeId` aux valeurs du profil. Elle ne demande pas de clÃ© interservice au navigateur. Configurer `AUTH_PROFILE_URL` dans lâ€™environnement de `serviceterrain`.
 
 ```http
 GET /serviceterrain/terrain/commune/524448990000/{id_user}?limit=100&page=1
 Authorization: Bearer <JWT>
 ```
 
-Exemple d'appel interservice, effectué par `servicealignement` après vérification du profil courant :
+Exemple d'appel interservice, effectuÃ© par `servicealignement` aprÃ¨s vÃ©rification du profil courant :
 
 ```http
 GET /serviceterrain/terrains/commune/524448990000?page=1&limit=100
-x-api-key: <clé interservice>
+x-api-key: <clÃ© interservice>
 Accept: application/json
 ```
 
-### En-têtes et CORS
+### En-tÃªtes et CORS
 
-| En-tête | Rôle |
+| En-tÃªte | RÃ´le |
 |---|---|
 | `Content-Type: application/json` | Obligatoire sur `POST` / `PATCH` |
-| `X-Request-Id: <id>` | Optionnel en entrée (8–128 caractères `[A-Za-z0-9._:-]`), sinon UUID v4 ; **toujours renvoyé** en réponse |
-| `Accept: application/json` | Recommandé |
-| `Authorization: Bearer <JWT>` | À transmettre sur les routes utilisateur ; le service lit l'identité du jeton, sans `x-user-id` |
-| `x-api-key: <clé>` | Requis pour `GET /terrains/commune/:communeId` et pour les autres routes si `INTERSERVICE_API_KEY_ENABLED=true` |
+| `X-Request-Id: <id>` | Optionnel en entrÃ©e (8â€“128 caractÃ¨res `[A-Za-z0-9._:-]`), sinon UUID v4 ; **toujours renvoyÃ©** en rÃ©ponse |
+| `Accept: application/json` | RecommandÃ© |
+| `Authorization: Bearer <JWT>` | Ã€ transmettre sur les routes utilisateur ; le service lit l'identitÃ© du jeton, sans `x-user-id` |
+| `x-api-key: <clÃ©>` | Requis pour `GET /terrains/commune/:communeId` et pour les autres routes si `INTERSERVICE_API_KEY_ENABLED=true` |
 
-CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`, en-têtes `Content-Type, Accept, Authorization, X-Requested-With, X-Api-Key`, `credentials: true`, préflight `OPTIONS` en `204` (max-age `600`).
+CORS : `origin: true`, mÃ©thodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`, en-tÃªtes `Content-Type, Accept, Authorization, X-Requested-With, X-Api-Key`, `credentials: true`, prÃ©flight `OPTIONS` en `204` (max-age `600`).
 
-> Ne pas envoyer `x-user-id` et ne pas inclure `id_user` dans le corps. La route communale frontend vérifie le Bearer via le profil; la route interservice `/terrains/commune/:communeId` utilise `x-api-key`.
+> Ne pas envoyer `x-user-id` et ne pas inclure `id_user` dans le corps. La route communale frontend vÃ©rifie le Bearer via le profil; la route interservice `/terrains/commune/:communeId` utilise `x-api-key`.
 
 ---
 
-## 2. Contrat de réponse
+## 2. Contrat de rÃ©ponse
 
-### Succès — ressource unitaire
+### SuccÃ¨s â€” ressource unitaire
 
 ```json
 {
@@ -106,10 +106,10 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
     "id_domaine": "1A",
     "status_terrain": "ACTIF",
     "designation_terrain": "Parcelle Ankeniheny",
-    "localisation_adresse": "À proximité de la voie locale d'Ankeniheny, à environ 100 m du carrefour de Tanjombato.",
+    "localisation_adresse": "Ã€ proximitÃ© de la voie locale d'Ankeniheny, Ã  environ 100 m du carrefour de Tanjombato.",
     "type_terrain": "Urbain",
     "nature_terrain": "Terrain nu",
-    "statut_foncier": "Titré",
+    "statut_foncier": "TitrÃ©",
     "usage_actuel": "Habitation",
     "region": "Analamanga",
     "district": "Antananarivo",
@@ -144,17 +144,17 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
 
 **Points importants**
 
-- Les six champs descriptifs (`designation_terrain`, `localisation_adresse`, `type_terrain`, `nature_terrain`, `statut_foncier`, `usage_actuel`) sont **optionnels et nullable** (`null` si non renseignés). Prévoir un tiret `—` dans les tableaux.
-- `id_user` identifie le propriétaire du terrain. Il est **renseigné automatiquement** à la création à partir du `user_id`/`sub` du JWT. Il ne doit **pas** être envoyé dans le corps de la requête.
-- `documents` est la liste des pièces justificatives rattachées (`TerrainDocument`). Le détail (`GET /terrains/:id_terrain`) et la réponse de création l’incluent ; les listes paginées ne le renvoient pas.
-- `created_at` et `updated_at` sont exposés en JSON ; `size_bytes` d’une pièce est sérialisé en chaîne (colonne `bigint`).
-- Toutes les listes sont **scopées à l'utilisateur connecté** : `GET /terrains` ne renvoie que ses terrains. `GET /terrains/all` est l'exception backoffice : il renvoie les terrains de **tous** les utilisateurs, avec la même pagination et le même enrichissement. `GET /terrains/:id_terrain` reste lisible par identifiant (backoffice communal, services internes). `PATCH` et `DELETE` sont limités au propriétaire (sinon `404`), sauf `DELETE /terrains` (backoffice).
-- `status_terrain` vaut `"ACTIF"` par défaut à la création.
-- Les cinq champs `region`, `district`, `commune`, `fokontany`, `fokontanys` ne sont **pas stockés** : ils sont enrichis à partir du service Territoire à chaque lecture (`GET` liste et détail, et après `POST`/`PATCH`).
-- `region`, `district`, `commune`, `fokontany` sont des libellés (`string | null`). `fokontanys` est la liste des fokontany de la commune (tableau d’objets `{ formatted_id, name, ... }`) : l’utiliser pour alimenter un `<select>` sans appel supplémentaire.
-- Si le service Territoire est momentanément indisponible lors d’un `GET`, la lecture échoue en `502 BAD_GATEWAY` : prévoir un état « données partiellement indisponibles ».
+- Les six champs descriptifs (`designation_terrain`, `localisation_adresse`, `type_terrain`, `nature_terrain`, `statut_foncier`, `usage_actuel`) sont **optionnels et nullable** (`null` si non renseignÃ©s). PrÃ©voir un tiret `â€”` dans les tableaux.
+- `id_user` identifie le propriÃ©taire du terrain. Il est **renseignÃ© automatiquement** Ã  la crÃ©ation Ã  partir du `user_id`/`sub` du JWT. Il ne doit **pas** Ãªtre envoyÃ© dans le corps de la requÃªte.
+- `documents` est la liste des piÃ¨ces justificatives rattachÃ©es (`TerrainDocument`). Le dÃ©tail (`GET /terrains/:id_terrain`) et la rÃ©ponse de crÃ©ation lâ€™incluent ; les listes paginÃ©es ne le renvoient pas.
+- `created_at` et `updated_at` sont exposÃ©s en JSON ; `size_bytes` dâ€™une piÃ¨ce est sÃ©rialisÃ© en chaÃ®ne (colonne `bigint`).
+- Toutes les listes sont **scopÃ©es Ã  l'utilisateur connectÃ©** : `GET /terrains` ne renvoie que ses terrains. `GET /terrains/all` est l'exception backoffice : il renvoie les terrains de **tous** les utilisateurs, avec la mÃªme pagination et le mÃªme enrichissement. `GET /terrains/:id_terrain` reste lisible par identifiant (backoffice communal, services internes). `PATCH` et `DELETE` sont limitÃ©s au propriÃ©taire (sinon `404`), sauf `DELETE /terrains` (backoffice).
+- `status_terrain` vaut `"ACTIF"` par dÃ©faut Ã  la crÃ©ation.
+- Les cinq champs `region`, `district`, `commune`, `fokontany`, `fokontanys` ne sont **pas stockÃ©s** : ils sont enrichis Ã  partir du service Territoire Ã  chaque lecture (`GET` liste et dÃ©tail, et aprÃ¨s `POST`/`PATCH`).
+- `region`, `district`, `commune`, `fokontany` sont des libellÃ©s (`string | null`). `fokontanys` est la liste des fokontany de la commune (tableau dâ€™objets `{ formatted_id, name, ... }`) : lâ€™utiliser pour alimenter un `<select>` sans appel supplÃ©mentaire.
+- Si le service Territoire est momentanÃ©ment indisponible lors dâ€™un `GET`, la lecture Ã©choue en `502 BAD_GATEWAY` : prÃ©voir un Ã©tat Â« donnÃ©es partiellement indisponibles Â».
 
-### Succès — collection paginée (`GET /terrains`)
+### SuccÃ¨s â€” collection paginÃ©e (`GET /terrains`)
 
 ```json
 {
@@ -193,8 +193,8 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
 
 | Champ | Type | Signification |
 |---|---|---|
-| `total_items` | number | Nombre total de terrains correspondant à la recherche |
-| `item_count` | number | Nombre d’éléments dans `data` pour cette page |
+| `total_items` | number | Nombre total de terrains correspondant Ã  la recherche |
+| `item_count` | number | Nombre dâ€™Ã©lÃ©ments dans `data` pour cette page |
 | `items_per_page` | number | Taille de page effective |
 | `total_pages` | number | `ceil(total_items / items_per_page)`, `0` si vide |
 | `current_page` | number | Page courante (1-based) |
@@ -205,14 +205,14 @@ CORS : `origin: true`, méthodes `GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`,
 
 | Champ | Type | Signification |
 |---|---|---|
-| `self`, `first`, `last` | string | URL absolues de la page courante / première / dernière |
-| `prev`, `next` | string \| null | URL de la page précédente / suivante, `null` si absente |
-| `nextpage` | number \| null | Numéro de la page suivante |
-| `previouspage` | number \| null | Numéro de la page précédente |
+| `self`, `first`, `last` | string | URL absolues de la page courante / premiÃ¨re / derniÃ¨re |
+| `prev`, `next` | string \| null | URL de la page prÃ©cÃ©dente / suivante, `null` si absente |
+| `nextpage` | number \| null | NumÃ©ro de la page suivante |
+| `previouspage` | number \| null | NumÃ©ro de la page prÃ©cÃ©dente |
 | `limit` | number | Taille de page effective |
 | `totalpage` | number | Nombre total de pages (`0` si vide) |
 
-Les URL sont reconstruites depuis `X-Forwarded-Proto` / `X-Forwarded-Host` si présents, sinon depuis la requête. Elles **conservent `search`, `sortBy`, `sortOrder`** et ne modifient que `page` / `limit`.
+Les URL sont reconstruites depuis `X-Forwarded-Proto` / `X-Forwarded-Host` si prÃ©sents, sinon depuis la requÃªte. Elles **conservent `search`, `sortBy`, `sortOrder`** et ne modifient que `page` / `limit`.
 
 ### Erreur
 
@@ -221,7 +221,7 @@ Les URL sont reconstruites depuis `X-Forwarded-Proto` / `X-Forwarded-Host` si pr
   "status": "error",
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Les données fournies sont invalides",
+    "message": "Les donnÃ©es fournies sont invalides",
     "details": [
       { "field": "type_terrain", "issue": "type_terrain must be one of the following values: Urbain, Rural" }
     ]
@@ -233,32 +233,32 @@ Les URL sont reconstruites depuis `X-Forwarded-Proto` / `X-Forwarded-Host` si pr
 }
 ```
 
-### Règles garanties
+### RÃ¨gles garanties
 
-- `status` (`success` | `error`) est **toujours** présent ; une erreur n’est **jamais** un `200`.
-- Une liste vide reste un **200** avec `data: []`, `total_items: 0`, `total_pages: 0`, `prev`/`next`/`nextpage`/`previouspage` à `null`.
+- `status` (`success` | `error`) est **toujours** prÃ©sent ; une erreur nâ€™est **jamais** un `200`.
+- Une liste vide reste un **200** avec `data: []`, `total_items: 0`, `total_pages: 0`, `prev`/`next`/`nextpage`/`previouspage` Ã  `null`.
 - `meta.timestamp` : ISO 8601 UTC **sans millisecondes** (`YYYY-MM-DDTHH:mm:ssZ`).
-- `meta.request_id` : repris de `X-Request-Id` si valide, sinon UUID v4 ; idem dans le header de réponse.
-- `error.details` est `[{ field, issue }]` (parfois vide). Aucune stack trace, requête SQL ou donnée interne n’est exposée, même en 500.
-- Les clés racines `status` / `data` / `error` / `meta` sont stables ; les noms de champs métier restent en `snake_case`.
+- `meta.request_id` : repris de `X-Request-Id` si valide, sinon UUID v4 ; idem dans le header de rÃ©ponse.
+- `error.details` est `[{ field, issue }]` (parfois vide). Aucune stack trace, requÃªte SQL ou donnÃ©e interne nâ€™est exposÃ©e, mÃªme en 500.
+- Les clÃ©s racines `status` / `data` / `error` / `meta` sont stables ; les noms de champs mÃ©tier restent en `snake_case`.
 
 ---
 
 ## 3. Pagination, tri et recherche
 
-Cinq paramètres **plats**, tous optionnels — aucun filtre structuré :
+Cinq paramÃ¨tres **plats**, tous optionnels â€” aucun filtre structurÃ© :
 
-| Paramètre | Défaut | Description |
+| ParamÃ¨tre | DÃ©faut | Description |
 |---|---|---|
-| `search` | — | OR `ILIKE %texte%` insensible à la casse sur les 8 champs ci-dessous. Aucun joker à fournir. |
+| `search` | â€” | OR `ILIKE %texte%` insensible Ã  la casse sur les 8 champs ci-dessous. Aucun joker Ã  fournir. |
 | `sortBy` | `id_terrain` | **Un seul** champ de tri, obligatoirement dans la whitelist de tri. |
-| `sortOrder` | `ASC` | `ASC` ou `DESC` (casse indifférente). |
-| `limit` | `10` | Éléments par page, plafonnés à `100`. |
+| `sortOrder` | `ASC` | `ASC` ou `DESC` (casse indiffÃ©rente). |
+| `limit` | `10` | Ã‰lÃ©ments par page, plafonnÃ©s Ã  `100`. |
 | `page` | `1` | Page 1-based. |
 
 ### Whitelists distinctes
 
-**Tri (`sortBy`) — 14 champs :**
+**Tri (`sortBy`) â€” 14 champs :**
 
 ```text
 id_terrain, region_id, district_id, commune_id, fokontany_id,
@@ -267,30 +267,30 @@ designation_terrain, localisation_adresse, type_terrain,
 nature_terrain, statut_foncier, usage_actuel
 ```
 
-**Recherche (`search`) — 8 champs :**
+**Recherche (`search`) â€” 8 champs :**
 
 ```text
 id_terrain, designation_terrain, localisation_adresse, type_terrain,
 nature_terrain, statut_foncier, usage_actuel, commune_id
 ```
 
-> Les champs triables mais **non recherchables** (`region_id`, `district_id`, `fokontany_id`, `id_topo`, `id_domaine`, `status_terrain`) ne sont pas couverts par `search` : prévoir un filtrage côté client si nécessaire. Les libellés enrichis (`region`, `commune`, etc.) ne sont pas triables ni recherchables non plus.
+> Les champs triables mais **non recherchables** (`region_id`, `district_id`, `fokontany_id`, `id_topo`, `id_domaine`, `status_terrain`) ne sont pas couverts par `search` : prÃ©voir un filtrage cÃ´tÃ© client si nÃ©cessaire. Les libellÃ©s enrichis (`region`, `commune`, etc.) ne sont pas triables ni recherchables non plus.
 
 ### Normalisation exacte
 
 | Cas | Comportement |
 |---|---|
-| `limit=0`, `limit=-5`, `limit=abc` | Ramena à `10` |
-| `limit=500` | Ramena à `100` (aucune erreur) |
-| `page=0`, `page=-2`, `page=abc` | Ramena à `1` |
-| Paramètre répété | La **dernière** valeur est utilisée |
-| `sortOrder=desc` | Accepté, normalisé en `DESC` |
+| `limit=0`, `limit=-5`, `limit=abc` | Ramena Ã  `10` |
+| `limit=500` | Ramena Ã  `100` (aucune erreur) |
+| `page=0`, `page=-2`, `page=abc` | Ramena Ã  `1` |
+| ParamÃ¨tre rÃ©pÃ©tÃ© | La **derniÃ¨re** valeur est utilisÃ©e |
+| `sortOrder=desc` | AcceptÃ©, normalisÃ© en `DESC` |
 | `sortOrder=UP` | `400 INVALID_QUERY_PARAM`, `details[0].field = "sortOrder"` |
 | `sortBy=secret` | `400 INVALID_QUERY_PARAM`, `details[0].field = "sortBy"` |
 | `search=` ou espaces seuls | Aucun filtre, `filters_applied = {}` |
-| `search= Ankeniheny ` | Espaces supprimés ; recherche insensible à la casse |
+| `search= Ankeniheny ` | Espaces supprimÃ©s ; recherche insensible Ã  la casse |
 
-`skip = (page - 1) * limit`. Anciennes syntaxes `filter[...]`, `search[champ]`, `search[champ][op]`, `sort=-a,b` : **plus interprétées**.
+`skip = (page - 1) * limit`. Anciennes syntaxes `filter[...]`, `search[champ]`, `search[champ][op]`, `sort=-a,b` : **plus interprÃ©tÃ©es**.
 
 ### Exemples
 
@@ -312,94 +312,94 @@ const params = new URLSearchParams({
 const response = await fetch(`${BASE}/terrains?${params}`);
 ```
 
-`URLSearchParams` encode automatiquement espaces et accents. `%` et `_` sont des jokers SQL : échappez-les côté client pour une correspondance littérale.
+`URLSearchParams` encode automatiquement espaces et accents. `%` et `_` sont des jokers SQL : Ã©chappez-les cÃ´tÃ© client pour une correspondance littÃ©rale.
 
-### Métadonnées de retour
+### MÃ©tadonnÃ©es de retour
 
 - `meta.filters_applied` : `{"search":"ankeniheny"}` si un terme est fourni, sinon `{}`.
 - `meta.sort_applied` : `["id_terrain"]` ou `["-designation_terrain"]` pour un tri `DESC`.
-- `links` : conserve `search`, `sortBy`, `sortOrder` et ne modifie que `page` / `limit` ; fournit aussi `nextpage`, `previouspage`, `limit`, `totalpage` (voir §2).
+- `links` : conserve `search`, `sortBy`, `sortOrder` et ne modifie que `page` / `limit` ; fournit aussi `nextpage`, `previouspage`, `limit`, `totalpage` (voir Â§2).
 
 ---
 
-## 4. Endpoints en détail
+## 4. Endpoints en dÃ©tail
 
-### `GET /terrains` — liste paginée
+### `GET /terrains` â€” liste paginÃ©e
 
-Aucun paramètre requis. Voir §2 et §3. Chaque élément est enrichi via le service Territoire (les réponses commune sont mises en cache 10 minutes côté serveur ; les erreurs ne sont pas mises en cache).
+Aucun paramÃ¨tre requis. Voir Â§2 et Â§3. Chaque Ã©lÃ©ment est enrichi via le service Territoire (les rÃ©ponses commune sont mises en cache 10 minutes cÃ´tÃ© serveur ; les erreurs ne sont pas mises en cache).
 
 ```bash
 curl "http://localhost:3004/serviceterrain/terrains?search=Ankeniheny&sortBy=designation_terrain&sortOrder=DESC&limit=10&page=1" \
   -H 'X-Request-Id: front-abc123'
 ```
 
-### `GET /terrains/all` — liste paginée backoffice
+### `GET /terrains/all` â€” liste paginÃ©e backoffice
 
-Même contrat, mêmes paramètres de pagination/tri/recherche et même enrichissement que `GET /terrains`, mais **sans filtre `id_user`** : renvoie les terrains de tous les utilisateurs. Les liens `links` pointent vers `/terrains/all`.
+MÃªme contrat, mÃªmes paramÃ¨tres de pagination/tri/recherche et mÃªme enrichissement que `GET /terrains`, mais **sans filtre `id_user`** : renvoie les terrains de tous les utilisateurs. Les liens `links` pointent vers `/terrains/all`.
 
 ```bash
 curl "http://localhost:3004/serviceterrain/terrains/all?sortBy=id_terrain&sortOrder=ASC&limit=20&page=1" \
   -H 'X-Request-Id: backoffice-abc123'
 ```
 
-### `POST /terrains` — création
+### `POST /terrains` â€” crÃ©ation
 
 #### Champs requis
 
-| Champ | Type JSON | Validation | Exemple | Rôle |
+| Champ | Type JSON | Validation | Exemple | RÃ´le |
 |---|---|---|---|---|
-| `region_id` | string | `IsString`, `IsNotEmpty` | `"524400000000"` | Doit correspondre à la région de la commune |
+| `region_id` | string | `IsString`, `IsNotEmpty` | `"524400000000"` | Doit correspondre Ã  la rÃ©gion de la commune |
 | `district_id` | string | `IsString`, `IsNotEmpty` | `"524490000000"` | Doit correspondre au district de la commune |
 | `commune_id` | string | `IsString`, `IsNotEmpty` | `"524490220000"` | Doit exister dans le service Territoire |
-| `fokontany_id` | string | `IsString`, `IsNotEmpty` | `"524490220001"` | Doit appartenir à la commune (obligatoire à l’écriture) |
+| `fokontany_id` | string | `IsString`, `IsNotEmpty` | `"524490220001"` | Doit appartenir Ã  la commune (obligatoire Ã  lâ€™Ã©criture) |
 | `id_topo` | string | `IsString`, `IsNotEmpty` | `"1A"` | Doit exister dans le service Topographie |
 | `id_domaine` | string | `IsString`, `IsNotEmpty` | `"1A"` | Doit exister dans le service Domaine |
 
-> Bien que `fokontany_id` soit nullable en base (`null` possible sur des données historiques), il est **requis** dans le DTO de création : le champ doit être envoyé.
-> Les valeurs de type chaîne doivent être envoyées comme chaînes JSON (`"designation_terrain": "Parcelle A"`). Ne pas envoyer `{}` ni les exemples littéraux `"string"` ; omettre les champs optionnels non renseignés.
+> Bien que `fokontany_id` soit nullable en base (`null` possible sur des donnÃ©es historiques), il est **requis** dans le DTO de crÃ©ation : le champ doit Ãªtre envoyÃ©.
+> Les valeurs de type chaÃ®ne doivent Ãªtre envoyÃ©es comme chaÃ®nes JSON (`"designation_terrain": "Parcelle A"`). Ne pas envoyer `{}` ni les exemples littÃ©raux `"string"` ; omettre les champs optionnels non renseignÃ©s.
 
 #### Champs optionnels
 
 | Champ | Type JSON | Valeurs / exemple | Validation |
 |---|---|---|---|
-| `status_terrain` | string | `"ACTIF"` par défaut | `IsString`, `IsOptional` |
+| `status_terrain` | string | `"ACTIF"` par dÃ©faut | `IsString`, `IsOptional` |
 | `designation_terrain` | string | `"Parcelle Ankeniheny"` | `IsString`, `IsOptional` |
-| `localisation_adresse` | string | `"À proximité de la voie locale…"` | `IsString`, `IsOptional` |
+| `localisation_adresse` | string | `"Ã€ proximitÃ© de la voie localeâ€¦"` | `IsString`, `IsOptional` |
 | `type_terrain` | enum | **`Urbain`** ou **`Rural`** | `IsIn(['Urbain','Rural'])` |
-| `nature_terrain` | enum | **`Terrain nu`** ou **`Bâti`** | `IsIn(['Terrain nu','Bâti'])` |
-| `statut_foncier` | enum | **`Titré`**, **`cadastré`**, **`certifié`**, **`non titré`** | `IsIn([...])` |
+| `nature_terrain` | enum | **`Terrain nu`** ou **`BÃ¢ti`** | `IsIn(['Terrain nu','BÃ¢ti'])` |
+| `statut_foncier` | enum | **`TitrÃ©`**, **`cadastrÃ©`**, **`certifiÃ©`**, **`non titrÃ©`** | `IsIn([...])` |
 | `usage_actuel` | string | `Habitation`, `agriculture`, `commerce`, `industrie`, etc. | `IsString`, `IsOptional` : **texte libre**, la liste Swagger est indicative et non bloquante |
-| `documents` | tableau d’objets | Voir exemple ci-dessous | Documents déjà téléversés ; enregistrés dans la même transaction que le terrain |
+| `documents` | tableau dâ€™objets | Voir exemple ci-dessous | Documents dÃ©jÃ  tÃ©lÃ©versÃ©s ; enregistrÃ©s dans la mÃªme transaction que le terrain |
 
-> Respecter la **casse exacte** des trois enums bloquants (`Urbain`, `Terrain nu`, `Titré`, …). Une valeur hors liste est rejetée en `400 VALIDATION_ERROR` avec le champ concerné dans `details`. `usage_actuel`, lui, accepte n’importe quelle chaîne.
+> Respecter la **casse exacte** des trois enums bloquants (`Urbain`, `Terrain nu`, `TitrÃ©`, â€¦). Une valeur hors liste est rejetÃ©e en `400 VALIDATION_ERROR` avec le champ concernÃ© dans `details`. `usage_actuel`, lui, accepte nâ€™importe quelle chaÃ®ne.
 
-`id_terrain` est généré automatiquement par la base et ne doit pas être envoyé. Le pipe global applique `whitelist: true` + `forbidNonWhitelisted: true` : toute clé inconnue (ex. `id_terrain` ou `region` au lieu de `region_id`) est rejetée.
+`id_terrain` est gÃ©nÃ©rÃ© automatiquement par la base et ne doit pas Ãªtre envoyÃ©. Le pipe global applique `whitelist: true` + `forbidNonWhitelisted: true` : toute clÃ© inconnue (ex. `id_terrain` ou `region` au lieu de `region_id`) est rejetÃ©e.
 
-Chaque élément de `documents` doit contenir `type_document` (enum : `plan_situation`, `plan_parcellaire`, `titre_foncier`, `certificat_situation_juridique`, `pv_bornage`, `plan_topographique`, `photographie`, `autre`) et `object_name` (référence exacte renvoyée par `serviceupload`). `original_name`, `mime_type` et `size_bytes` sont optionnels. Le DTO NestJS accepte explicitement ce champ ; si la gateway répond que `documents` est une propriété inconnue, l’instance exécutée n’est pas à la version de ce contrat.
+Chaque Ã©lÃ©ment de `documents` doit contenir `type_document` (enum : `plan_situation`, `plan_parcellaire`, `titre_foncier`, `certificat_situation_juridique`, `pv_bornage`, `plan_topographique`, `photographie`, `autre`) et `object_name` (rÃ©fÃ©rence exacte renvoyÃ©e par `serviceupload`). `original_name`, `mime_type` et `size_bytes` sont optionnels. Le DTO NestJS accepte explicitement ce champ ; si la gateway rÃ©pond que `documents` est une propriÃ©tÃ© inconnue, lâ€™instance exÃ©cutÃ©e nâ€™est pas Ã  la version de ce contrat.
 
 | Champ | Type | Obligatoire | Description |
 |---|---|---|---|
 | `type_document` | enum | oui | `plan_situation`, `plan_parcellaire`, `titre_foncier`, `certificat_situation_juridique`, `pv_bornage`, `plan_topographique`, `photographie`, `autre` |
-| `object_name` | string | oui | Référence `bucket/object` renvoyée par `serviceupload` |
+| `object_name` | string | oui | RÃ©fÃ©rence `bucket/object` renvoyÃ©e par `serviceupload` |
 | `original_name` | string | non | Nom d'origine du fichier |
 | `mime_type` | string | non | Type MIME |
-| `size_bytes` | number | non | Taille en octets (entier ≥ 0) |
+| `size_bytes` | number | non | Taille en octets (entier â‰¥ 0) |
 
-La création est **transactionnelle** : le terrain et ses `documents` sont enregistrés ensemble, ou pas du tout. `uploaded_by` est renseigné automatiquement avec l'utilisateur connecté.
+La crÃ©ation est **transactionnelle** : le terrain et ses `documents` sont enregistrÃ©s ensemble, ou pas du tout. `uploaded_by` est renseignÃ© automatiquement avec l'utilisateur connectÃ©.
 
-#### Vérification des références
+#### VÃ©rification des rÃ©fÃ©rences
 
-À la création, le service vérifie **en parallèle** :
+Ã€ la crÃ©ation, le service vÃ©rifie **en parallÃ¨le** :
 
-1. `GET {TERRITOIRE_URL}/communes/{commune_id}` → la commune doit exister, sa région et son district doivent correspondre à `region_id` / `district_id`, et `fokontany_id` doit figurer dans `fokotanys`.
-2. `GET {TOPO_URL}/topos/{id_topo}` → le topo doit exister.
-3. `GET {DOMAINE_URL}/domaines/{id_domaine}` → le domaine doit exister.
+1. `GET {TERRITOIRE_URL}/communes/{commune_id}` â†’ la commune doit exister, sa rÃ©gion et son district doivent correspondre Ã  `region_id` / `district_id`, et `fokontany_id` doit figurer dans `fokotanys`.
+2. `GET {TOPO_URL}/topos/{id_topo}` â†’ le topo doit exister.
+3. `GET {DOMAINE_URL}/domaines/{id_domaine}` â†’ le domaine doit exister.
 
-Avant la requête, téléverser les binaires dans `serviceupload` et utiliser la valeur exacte `object_name` retournée. Les identifiants de région/commune/fokontany, `id_topo` et `id_domaine` doivent être des références réelles existant dans les services concernés.
+Avant la requÃªte, tÃ©lÃ©verser les binaires dans `serviceupload` et utiliser la valeur exacte `object_name` retournÃ©e. Les identifiants de rÃ©gion/commune/fokontany, `id_topo` et `id_domaine` doivent Ãªtre des rÃ©fÃ©rences rÃ©elles existant dans les services concernÃ©s.
 
 ```bash
 curl -X POST https://gateway.tsirylab.com/serviceterrain/terrains \
-  -H "Authorization: Bearer ${MATAC_JWT}" \
+  -H "Authorization: Bearer ${SIG-Urbain_JWT}" \
   -H 'Accept: application/json' \
   -H 'Content-Type: application/json' \
   -d '{
@@ -410,10 +410,10 @@ curl -X POST https://gateway.tsirylab.com/serviceterrain/terrains \
     "id_topo": "1A",
     "id_domaine": "1A",
     "designation_terrain": "Parcelle Ankeniheny",
-    "localisation_adresse": "À proximité de la voie locale d'\''Ankeniheny, à environ 100 m du carrefour de Tanjombato.",
+    "localisation_adresse": "Ã€ proximitÃ© de la voie locale d'\''Ankeniheny, Ã  environ 100 m du carrefour de Tanjombato.",
     "type_terrain": "Urbain",
     "nature_terrain": "Terrain nu",
-    "statut_foncier": "Titré",
+    "statut_foncier": "TitrÃ©",
     "usage_actuel": "Habitation",
     "documents": [
       {
@@ -427,63 +427,63 @@ curl -X POST https://gateway.tsirylab.com/serviceterrain/terrains \
   }'
 ```
 
-Réponse `201` : enveloppe avec `data` = terrain enrichi (cf. §2), avec `id_terrain` généré automatiquement, propriétaire attribué depuis l’identité gateway, pièces incluses. La création du terrain et de ses métadonnées `documents` est transactionnelle ; téléversement binaire doit avoir réussi auparavant.
+RÃ©ponse `201` : enveloppe avec `data` = terrain enrichi (cf. Â§2), avec `id_terrain` gÃ©nÃ©rÃ© automatiquement, propriÃ©taire attribuÃ© depuis lâ€™identitÃ© gateway, piÃ¨ces incluses. La crÃ©ation du terrain et de ses mÃ©tadonnÃ©es `documents` est transactionnelle ; tÃ©lÃ©versement binaire doit avoir rÃ©ussi auparavant.
 
-`400 VALIDATION_ERROR` contenant `documents: property documents should not exist` signifie que l’instance servie par le gateway n’exécute pas la version du DTO documentée ici. Redéployer/reconstruire `serviceterrain` depuis cette version puis vérifier `POST /serviceterrain/docs-json` ou Swagger avant de réessayer. Réponses métier possibles : `400 BAD_REQUEST` (incohérence région/district), `404 NOT_FOUND` (commune, fokontany, topo ou domaine inexistant), `502 BAD_GATEWAY` (service externe indisponible).
+`400 VALIDATION_ERROR` contenant `documents: property documents should not exist` signifie que lâ€™instance servie par le gateway nâ€™exÃ©cute pas la version du DTO documentÃ©e ici. RedÃ©ployer/reconstruire `serviceterrain` depuis cette version puis vÃ©rifier `POST /serviceterrain/docs-json` ou Swagger avant de rÃ©essayer. RÃ©ponses mÃ©tier possibles : `400 BAD_REQUEST` (incohÃ©rence rÃ©gion/district), `404 NOT_FOUND` (commune, fokontany, topo ou domaine inexistant), `502 BAD_GATEWAY` (service externe indisponible).
 
-### `GET /terrains/:id_terrain` — détail
+### `GET /terrains/:id_terrain` â€” dÃ©tail
 
-`:id_terrain` est un **entier** auto-généré, par exemple `/terrains/1`. Réponses : `200` (terrain enrichi), `400` (identifiant non entier), `404 NOT_FOUND`, `502 BAD_GATEWAY`.
+`:id_terrain` est un **entier** auto-gÃ©nÃ©rÃ©, par exemple `/terrains/1`. RÃ©ponses : `200` (terrain enrichi), `400` (identifiant non entier), `404 NOT_FOUND`, `502 BAD_GATEWAY`.
 
-### `PATCH /terrains/:id_terrain` — mise à jour partielle
+### `PATCH /terrains/:id_terrain` â€” mise Ã  jour partielle
 
-Le DTO de mise à jour accepte les champs métier modifiables de `POST`, chacun optionnel. `id_terrain` est généré par la base et ne peut pas être modifié ; l’envoyer donne `400 VALIDATION_ERROR`.
+Le DTO de mise Ã  jour accepte les champs mÃ©tier modifiables de `POST`, chacun optionnel. `id_terrain` est gÃ©nÃ©rÃ© par la base et ne peut pas Ãªtre modifiÃ© ; lâ€™envoyer donne `400 VALIDATION_ERROR`.
 
-Le service reconstruit la référence complète en combinant les valeurs fournies et les valeurs existantes, puis **rejoue toutes les vérifications externes**. Modifier `commune_id` exige donc des `region_id` / `district_id` / `fokontany_id` cohérents avec la nouvelle commune.
+Le service reconstruit la rÃ©fÃ©rence complÃ¨te en combinant les valeurs fournies et les valeurs existantes, puis **rejoue toutes les vÃ©rifications externes**. Modifier `commune_id` exige donc des `region_id` / `district_id` / `fokontany_id` cohÃ©rents avec la nouvelle commune.
 
 ```bash
 curl -X PATCH http://localhost:3004/serviceterrain/terrains/1 \
   -H 'Content-Type: application/json' \
-  -d '{"designation_terrain":"Nouvelle désignation","statut_foncier":"cadastré"}'
+  -d '{"designation_terrain":"Nouvelle dÃ©signation","statut_foncier":"cadastrÃ©"}'
 ```
 
-Réponses : `200` (terrain enrichi), `400 VALIDATION_ERROR`, `400 BAD_REQUEST`, `404 NOT_FOUND`, `502 BAD_GATEWAY`.
+RÃ©ponses : `200` (terrain enrichi), `400 VALIDATION_ERROR`, `400 BAD_REQUEST`, `404 NOT_FOUND`, `502 BAD_GATEWAY`.
 
-### `DELETE /terrains/:id_terrain` — suppression
+### `DELETE /terrains/:id_terrain` â€” suppression
 
 ```json
 {
   "status": "success",
   "data": {
-    "message": "Terrain supprimé avec succès",
+    "message": "Terrain supprimÃ© avec succÃ¨s",
     "id_terrain": 1
   },
-  "meta": { "timestamp": "…Z", "request_id": "…" }
+  "meta": { "timestamp": "â€¦Z", "request_id": "â€¦" }
 }
 ```
 
-Réponses : `200`, `404 NOT_FOUND`. La suppression retire aussi les métadonnées `terrain_document` du terrain et supprime les binaires correspondants dans `serviceupload` en **best-effort** (une indisponibilité du service upload n’empêche pas la suppression en base).
+RÃ©ponses : `200`, `404 NOT_FOUND`. La suppression retire aussi les mÃ©tadonnÃ©es `terrain_document` du terrain et supprime les binaires correspondants dans `serviceupload` en **best-effort** (une indisponibilitÃ© du service upload nâ€™empÃªche pas la suppression en base).
 
-### `DELETE /terrains` — suppression globale (backoffice)
+### `DELETE /terrains` â€” suppression globale (backoffice)
 
-Supprime **tous les terrains de la base**, sans filtre `id_user`. Opération irréversible : à réserver au backoffice. Les lignes `terrain_document` sont supprimées et les binaires correspondants sont retirés de `serviceupload` en **best-effort**.
+Supprime **tous les terrains de la base**, sans filtre `id_user`. OpÃ©ration irrÃ©versible : Ã  rÃ©server au backoffice. Les lignes `terrain_document` sont supprimÃ©es et les binaires correspondants sont retirÃ©s de `serviceupload` en **best-effort**.
 
 ```json
 {
   "status": "success",
   "data": {
-    "message": "Tous les terrains ont été supprimés avec succès",
+    "message": "Tous les terrains ont Ã©tÃ© supprimÃ©s avec succÃ¨s",
     "deleted": 8
   },
-  "meta": { "timestamp": "…Z", "request_id": "…" }
+  "meta": { "timestamp": "â€¦Z", "request_id": "â€¦" }
 }
 ```
 
-`deleted` contient le nombre de lignes supprimées. Réponse `200`, même si la table est déjà vide (`deleted: 0`).
+`deleted` contient le nombre de lignes supprimÃ©es. RÃ©ponse `200`, mÃªme si la table est dÃ©jÃ  vide (`deleted: 0`).
 
-### `GET /terrains/:id_terrain/documents` — lister les pièces
+### `GET /terrains/:id_terrain/documents` â€” lister les piÃ¨ces
 
-Renvoie les `TerrainDocument` du terrain, triés par `created_at` décroissant. Le terrain doit appartenir à l’utilisateur connecté (sinon `404`).
+Renvoie les `TerrainDocument` du terrain, triÃ©s par `created_at` dÃ©croissant. Le terrain doit appartenir Ã  lâ€™utilisateur connectÃ© (sinon `404`).
 
 ```json
 {
@@ -501,27 +501,27 @@ Renvoie les `TerrainDocument` du terrain, triés par `created_at` décroissant. 
       "created_at": "2026-11-27T10:15:30Z"
     }
   ],
-  "meta": { "timestamp": "…Z", "request_id": "…" }
+  "meta": { "timestamp": "â€¦Z", "request_id": "â€¦" }
 }
 ```
 
-> `size_bytes` est sérialisé en **chaîne** (colonne `bigint`).
+> `size_bytes` est sÃ©rialisÃ© en **chaÃ®ne** (colonne `bigint`).
 
-### `POST /terrains/:id_terrain/documents` — ajouter une pièce
+### `POST /terrains/:id_terrain/documents` â€” ajouter une piÃ¨ce
 
-Corps = un `TerrainDocumentInput` (`type_document`, `object_name`, `original_name?`, `mime_type?`, `size_bytes?`). Le binaire doit déjà être présent dans `serviceupload`. Réponses : `201` (pièce créée), `400 VALIDATION_ERROR`, `404 NOT_FOUND` (terrain ou pièce).
+Corps = un `TerrainDocumentInput` (`type_document`, `object_name`, `original_name?`, `mime_type?`, `size_bytes?`). Le binaire doit dÃ©jÃ  Ãªtre prÃ©sent dans `serviceupload`. RÃ©ponses : `201` (piÃ¨ce crÃ©Ã©e), `400 VALIDATION_ERROR`, `404 NOT_FOUND` (terrain ou piÃ¨ce).
 
-### `DELETE /terrains/:id_terrain/documents/:id_document` — supprimer une pièce
+### `DELETE /terrains/:id_terrain/documents/:id_document` â€” supprimer une piÃ¨ce
 
-Supprime la métadonnée puis le binaire `object_name` dans `serviceupload` (best-effort). Réponses : `200`, `404 NOT_FOUND`. `:id_document` est un **entier**.
+Supprime la mÃ©tadonnÃ©e puis le binaire `object_name` dans `serviceupload` (best-effort). RÃ©ponses : `200`, `404 NOT_FOUND`. `:id_document` est un **entier**.
 
-### `GET /terrains/:id_terrain/documents/:id_document/download` — télécharger
+### `GET /terrains/:id_terrain/documents/:id_document/download` â€” tÃ©lÃ©charger
 
-Proxy vers `serviceupload` avec contrôle de propriété du terrain. Réponse binaire avec `Content-Type`, `Content-Length` et `Content-Disposition: attachment`. Réponses : `200`, `404 NOT_FOUND`, `502 BAD_GATEWAY` / `503 SERVICE_UNAVAILABLE`.
+Proxy vers `serviceupload` avec contrÃ´le de propriÃ©tÃ© du terrain. RÃ©ponse binaire avec `Content-Type`, `Content-Length` et `Content-Disposition: attachment`. RÃ©ponses : `200`, `404 NOT_FOUND`, `502 BAD_GATEWAY` / `503 SERVICE_UNAVAILABLE`.
 
-### `GET /terrains/:id_terrain/documents/:id_document/preview` — aperçu
+### `GET /terrains/:id_terrain/documents/:id_document/preview` â€” aperÃ§u
 
-Comme le téléchargement, mais renvoie le binaire avec `Content-Disposition: inline` pour un affichage intégré. Formats acceptés : PDF, PNG, JPEG, GIF, WEBP.
+Comme le tÃ©lÃ©chargement, mais renvoie le binaire avec `Content-Disposition: inline` pour un affichage intÃ©grÃ©. Formats acceptÃ©s : PDF, PNG, JPEG, GIF, WEBP.
 
 ### `GET /health`
 
@@ -529,45 +529,45 @@ Comme le téléchargement, mais renvoie le binaire avec `Content-Disposition: in
 {
   "status": "success",
   "data": { "status": "ok" },
-  "meta": { "timestamp": "…Z", "request_id": "…" }
+  "meta": { "timestamp": "â€¦Z", "request_id": "â€¦" }
 }
 ```
 
-> Le health check passe également par l’enveloppe standard : lire `data.status`, pas la racine.
+> Le health check passe Ã©galement par lâ€™enveloppe standard : lire `data.status`, pas la racine.
 
 ---
 
-## 5. Codes d’erreur
+## 5. Codes dâ€™erreur
 
 | HTTP | `error.code` | Cas typique |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Champ requis manquant, enum invalide (`type_terrain: "Sous-sol"`), clé inconnue dans le corps |
-| 400 | `BAD_REQUEST` | La commune n’appartient pas à la région/district fournis |
+| 400 | `VALIDATION_ERROR` | Champ requis manquant, enum invalide (`type_terrain: "Sous-sol"`), clÃ© inconnue dans le corps |
+| 400 | `BAD_REQUEST` | La commune nâ€™appartient pas Ã  la rÃ©gion/district fournis |
 | 400 | `INVALID_QUERY_PARAM` | `?sortBy=secret` ou `?sortOrder=UP` |
-| 401 | `UNAUTHORIZED` | Refus d’accès (gateway) |
-| 403 | `FORBIDDEN` | Accès interdit (gateway) |
+| 401 | `UNAUTHORIZED` | Refus dâ€™accÃ¨s (gateway) |
+| 403 | `FORBIDDEN` | AccÃ¨s interdit (gateway) |
 | 404 | `NOT_FOUND` | Terrain, commune, fokontany, topo ou domaine introuvable |
-| 404 | `ENTITY_NOT_FOUND` | Entité introuvable via TypeORM |
-| 405 | `METHOD_NOT_ALLOWED` | Méthode HTTP non supportée |
-| 409 | `CONFLICT_ERROR` | Violation d’unicité PostgreSQL (`23505`) |
+| 404 | `ENTITY_NOT_FOUND` | EntitÃ© introuvable via TypeORM |
+| 405 | `METHOD_NOT_ALLOWED` | MÃ©thode HTTP non supportÃ©e |
+| 409 | `CONFLICT_ERROR` | Violation dâ€™unicitÃ© PostgreSQL (`23505`) |
 | 413 | `PAYLOAD_TOO_LARGE` | Corps trop volumineux |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` incorrect |
-| 422 | `UNPROCESSABLE_ENTITY` | Corps incompréhensible |
-| 429 | `TOO_MANY_REQUESTS` | Limitation de débit (gateway) |
-| 500 | `INTERNAL_SERVER_ERROR` | Erreur interne (SQL jamais exposée) |
-| 502 | `BAD_GATEWAY` | Service Territoire / Topographie / Domaine indisponible ou non configuré |
+| 422 | `UNPROCESSABLE_ENTITY` | Corps incomprÃ©hensible |
+| 429 | `TOO_MANY_REQUESTS` | Limitation de dÃ©bit (gateway) |
+| 500 | `INTERNAL_SERVER_ERROR` | Erreur interne (SQL jamais exposÃ©e) |
+| 502 | `BAD_GATEWAY` | Service Territoire / Topographie / Domaine indisponible ou non configurÃ© |
 | 503 | `SERVICE_UNAVAILABLE` | Service indisponible |
 | 504 | `GATEWAY_TIMEOUT` | Timeout gateway |
 
 **Conseils UI**
 
-- Pré-remplir `region_id` et `district_id` à partir de la commune sélectionnée (fournis par le service Territoire) pour éviter les `400 BAD_REQUEST` de cohérence.
-- Alimenter le `<select>` de fokontany avec `fokontanys` renvoyé par le service (détail d’un terrain) ou avec l’endpoint Territoire équivalent.
-- Afficher un état dédié « service de référence indisponible » sur `502` ; un `404` sur une référence doit inviter à rafraîchir la liste de sélection.
+- PrÃ©-remplir `region_id` et `district_id` Ã  partir de la commune sÃ©lectionnÃ©e (fournis par le service Territoire) pour Ã©viter les `400 BAD_REQUEST` de cohÃ©rence.
+- Alimenter le `<select>` de fokontany avec `fokontanys` renvoyÃ© par le service (dÃ©tail dâ€™un terrain) ou avec lâ€™endpoint Territoire Ã©quivalent.
+- Afficher un Ã©tat dÃ©diÃ© Â« service de rÃ©fÃ©rence indisponible Â» sur `502` ; un `404` sur une rÃ©fÃ©rence doit inviter Ã  rafraÃ®chir la liste de sÃ©lection.
 
 ---
 
-## 6. Types TypeScript (à copier)
+## 6. Types TypeScript (Ã  copier)
 
 ```ts
 export interface ApiMeta {
@@ -626,8 +626,8 @@ export interface ApiErrorBody {
 }
 
 export const TYPE_TERRAIN = ['Urbain', 'Rural'] as const;
-export const NATURE_TERRAIN = ['Terrain nu', 'Bâti'] as const;
-export const STATUT_FONCIER = ['Titré', 'cadastré', 'certifié', 'non titré'] as const;
+export const NATURE_TERRAIN = ['Terrain nu', 'BÃ¢ti'] as const;
+export const STATUT_FONCIER = ['TitrÃ©', 'cadastrÃ©', 'certifiÃ©', 'non titrÃ©'] as const;
 
 export type TypeTerrain = (typeof TYPE_TERRAIN)[number];
 export type NatureTerrain = (typeof NATURE_TERRAIN)[number];
@@ -655,7 +655,7 @@ export interface Terrain {
   nature_terrain: NatureTerrain | null;
   statut_foncier: StatutFoncier | null;
   usage_actuel: string | null;
-  // Champs enrichis (non stockés, calculés depuis le service Territoire)
+  // Champs enrichis (non stockÃ©s, calculÃ©s depuis le service Territoire)
   region: string | null;
   district: string | null;
   commune: string | null;
@@ -710,7 +710,7 @@ export interface TerrainListParams {
 
 ---
 
-## 7. Client `fetch` typé
+## 7. Client `fetch` typÃ©
 
 ```ts
 const BASE = 'http://localhost:3004/serviceterrain';
@@ -727,7 +727,7 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 
-  /** Erreurs de formulaire indexées par champ. */
+  /** Erreurs de formulaire indexÃ©es par champ. */
   get fieldErrors(): Record<string, string> {
     return Object.fromEntries(this.details.map((d) => [d.field, d.issue]));
   }
@@ -837,7 +837,7 @@ const pagination = data?.meta.pagination;
 const links = data?.links;
 
 <nav aria-label="Pagination">
-  <button disabled={!links?.previouspage} onClick={() => setPage(links!.previouspage!)}>Précédent</button>
+  <button disabled={!links?.previouspage} onClick={() => setPage(links!.previouspage!)}>PrÃ©cÃ©dent</button>
   <span>Page {pagination?.current_page} / {pagination?.total_pages} ({pagination?.total_items} terrains)</span>
   <button disabled={!links?.nextpage} onClick={() => setPage(links!.nextpage!)}>Suivant</button>
 </nav>
@@ -852,20 +852,20 @@ try {
   if (error instanceof ApiError) {
     setFieldErrors(error.fieldErrors);
     if (error.httpStatus === 502) {
-      setBanner('Service de référence indisponible, réessayez plus tard.');
+      setBanner('Service de rÃ©fÃ©rence indisponible, rÃ©essayez plus tard.');
     } else if (error.code === 'BAD_REQUEST') {
-      setBanner('Vérifiez la cohérence région / district / commune.');
+      setBanner('VÃ©rifiez la cohÃ©rence rÃ©gion / district / commune.');
     } else if (error.code === 'CONFLICT_ERROR') {
-      setBanner('Un conflit de données empêche la création du terrain.');
+      setBanner('Un conflit de donnÃ©es empÃªche la crÃ©ation du terrain.');
     }
     journaliser(error.requestId);
   }
 }
 ```
 
-### Menu déroulant des fokontany
+### Menu dÃ©roulant des fokontany
 
-Le détail d’un terrain renvoie `fokontanys` : l’utiliser pour pré-remplir la liste sans appel supplémentaire au service Territoire.
+Le dÃ©tail dâ€™un terrain renvoie `fokontanys` : lâ€™utiliser pour prÃ©-remplir la liste sans appel supplÃ©mentaire au service Territoire.
 
 ```tsx
 const { data: terrain } = useTerrain(id);
@@ -882,16 +882,17 @@ const fokontanys = terrain?.fokontanys ?? [];
 
 ---
 
-## 8. Checklist d’intégration
+## 8. Checklist dâ€™intÃ©gration
 
-- [ ] Lire les objets dans `data`, pas à la racine ; tester `response.ok` / `status === 'success'`.
-- [ ] Construire les 5 paramètres avec `URLSearchParams` (`sortBy` + `sortOrder`, pas de `sort` composite).
-- [ ] Utiliser `meta.pagination` pour l’affichage et `links.nextpage` / `previouspage` pour la navigation.
-- [ ] Afficher `—` pour les six champs descriptifs `null`.
-- [ ] Respecter la casse des enums bloquants (`Urbain`, `Terrain nu`, `Titré`, …) ; `usage_actuel` reste libre.
-- [ ] Pré-remplir région/district depuis la commune, et alimenter le `<select>` de fokontany via `fokontanys`.
+- [ ] Lire les objets dans `data`, pas Ã  la racine ; tester `response.ok` / `status === 'success'`.
+- [ ] Construire les 5 paramÃ¨tres avec `URLSearchParams` (`sortBy` + `sortOrder`, pas de `sort` composite).
+- [ ] Utiliser `meta.pagination` pour lâ€™affichage et `links.nextpage` / `previouspage` pour la navigation.
+- [ ] Afficher `â€”` pour les six champs descriptifs `null`.
+- [ ] Respecter la casse des enums bloquants (`Urbain`, `Terrain nu`, `TitrÃ©`, â€¦) ; `usage_actuel` reste libre.
+- [ ] PrÃ©-remplir rÃ©gion/district depuis la commune, et alimenter le `<select>` de fokontany via `fokontanys`.
 - [ ] Ne pas envoyer `id_terrain` dans un `PATCH` (champ interdit) ni les champs enrichis (`region`, `district`, `commune`, `fokontany`, `fokontanys`) dans un corps.
-- [ ] Mapper `error.details` sur les champs du formulaire ; traiter `502` et `BAD_REQUEST` séparément.
-- [ ] Utiliser l’`id_terrain` numérique retourné par l’API dans les URL.
+- [ ] Mapper `error.details` sur les champs du formulaire ; traiter `502` et `BAD_REQUEST` sÃ©parÃ©ment.
+- [ ] Utiliser lâ€™`id_terrain` numÃ©rique retournÃ© par lâ€™API dans les URL.
 - [ ] Tracer `meta.request_id` (et le header `X-Request-Id`) dans les logs frontend.
-- [ ] Prévoir un état « liste vide » distinct d’un état d’erreur (200 + `data: []`).
+- [ ] PrÃ©voir un Ã©tat Â« liste vide Â» distinct dâ€™un Ã©tat dâ€™erreur (200 + `data: []`).
+

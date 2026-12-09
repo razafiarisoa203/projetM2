@@ -64,7 +64,7 @@ const SettingsPage = () => {
                 Paramètres de l’application
               </h1>
               <p className="mt-1.5 text-sm text-gray-600 dark:text-gray-400">
-                Personnalisez l’apparence et la langue de MATAC.
+                Personnalisez l'apparence et la langue de la plateforme.
               </p>
             </div>
           </div>

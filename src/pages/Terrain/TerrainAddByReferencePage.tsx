@@ -164,7 +164,7 @@ const TerrainAddByReferencePage = () => {
               Retrouver un terrain par référence
             </h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Saisissez l&apos;identifiant MATAC ou le numéro de parcelle du terrain.
+              Saisissez l&apos;identifiant ou le numéro de parcelle du terrain.
             </p>
           </div>
           <button
@@ -186,12 +186,12 @@ const TerrainAddByReferencePage = () => {
             {
               n: 2,
               title: "Récupérer les données",
-              desc: "Interrogation des services MATAC et topographie.",
+              desc: "Interrogation des services fonciers et topographiques.",
             },
             {
               n: 3,
               title: "Consulter la fiche",
-              desc: "Ouvrir le terrain trouvé dans MATAC.",
+              desc: "Ouvrir le terrain trouvé dans la plateforme.",
               active: true,
             },
           ].map((s) => (
@@ -252,7 +252,7 @@ const TerrainAddByReferencePage = () => {
           {preview && (
             <div className="mt-3 inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
               <Check className="w-4 h-4" />
-              Terrain trouvé dans MATAC
+              Terrain trouvé
             </div>
           )}
         </section>
@@ -325,7 +325,7 @@ const TerrainAddByReferencePage = () => {
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4">
           <p className="text-xs text-gray-500 dark:text-gray-400 max-w-xl">
-            Les informations affichées proviennent des services MATAC et topographie.
+            Les informations affichées proviennent des services fonciers et topographiques.
           </p>
           <div className="flex gap-2 self-end">
             <button

@@ -12,9 +12,9 @@ const Footer = () => {
     <footer className="bg-[#269745] text-white py-10">
       <div className="max-w-7xl mx-auto px-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          {/* Section 1 : MATAC */}
+          {/* Section 1 : Marque */}
           <div className="flex flex-col items-center md:items-start justify-start">
-            <span className="text-2xl font-bold tracking-wide">{t('footer.matac')}</span>
+            <span className="text-2xl font-bold tracking-wide">{t('footer.brand', 'SIG Urbain')}</span>
           </div>
 
           {/* Section 2 : Navbar + copyright */}

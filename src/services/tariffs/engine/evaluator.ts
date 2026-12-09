@@ -12,7 +12,7 @@ import { calculateRule, matchesCondition, formatMGA } from './calculators';
 export interface EvaluationOptions {
   ignoreValidityDates?: boolean;     // Utilisé pour les simulations administrateur
   allowDraftGrids?: boolean;         // Utilisé dans le simulateur de test
-  calculatedBy?: string;             // Nom de l'agent ou "Système MATAC"
+  calculatedBy?: string;             // Nom de l'agent ou "Système"
 }
 
 /**
@@ -196,7 +196,7 @@ export function evaluateTariffGrid(
     gridVersion: grid.version,
     regulatoryTitle: grid.regulatoryTitle,
     calculatedAt,
-    calculatedBy: options.calculatedBy || 'Moteur MATAC',
+    calculatedBy: options.calculatedBy || 'Moteur de calcul',
     inputDataSnapshot: JSON.parse(JSON.stringify(dossier)),
     traces,
     subtotalAmount: Math.round(subtotalAmount),
@@ -229,7 +229,7 @@ function createEmptySnapshot(
     gridVersion: grid?.version ?? 0,
     regulatoryTitle: grid?.regulatoryTitle ?? 'Aucune grille applicable',
     calculatedAt,
-    calculatedBy: options.calculatedBy || 'Moteur MATAC',
+    calculatedBy: options.calculatedBy || 'Moteur de calcul',
     inputDataSnapshot: JSON.parse(JSON.stringify(dossier)),
     traces: [],
     subtotalAmount: 0,

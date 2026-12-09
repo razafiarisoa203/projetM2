@@ -1,18 +1,18 @@
-pipeline {
+﻿pipeline {
     agent any
 
     environment {
         REGISTRY         = 'harbor.tsirylab.com'
         HARBOR_PROJECT   = 'ilafitany'
-        IMAGE_NAME       = 'matac'
+        IMAGE_NAME       = 'SIG-Urbain'
         IMAGE_TAG        = "staging-${BUILD_NUMBER}"
         FULL_IMAGE_NAME  = "${REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:${IMAGE_TAG}"
-        NAMESPACE        = 'matac-staging'
+        NAMESPACE        = 'SIG-Urbain-staging'
         K8S_DIR          = 'k8s'
-        DEPLOYMENT_NAME  = 'matac'
-        SERVICE_NAME     = 'matac-service'
-        HPA_NAME         = 'matac-hpa'
-        SECRET_NAME      = 'matac-secret'
+        DEPLOYMENT_NAME  = 'SIG-Urbain'
+        SERVICE_NAME     = 'SIG-Urbain-service'
+        HPA_NAME         = 'SIG-Urbain-hpa'
+        SECRET_NAME      = 'SIG-Urbain-secret'
         VITE_PORT        = '4015'
         VITE_API_URL     = 'https://gateway.ilafitany.mg'
         VITE_APP_ID = '32'
@@ -23,8 +23,8 @@ pipeline {
 
         VITE_KEYCLOAK_URL = 'https://iaho.mg'
         VITE_KEYCLOAK_REALM = 'master'
-        VITE_KEYCLOAK_CLIENT_ID = 'matac-staging'
-        VITE_KEYCLOAK_REDIRECT_URI = 'https://matac.ilafitany.mg'
+        VITE_KEYCLOAK_CLIENT_ID = 'SIG-Urbain-staging'
+        VITE_KEYCLOAK_REDIRECT_URI = 'https://SIG-Urbain.ilafitany.mg'
     }
 
     stages {
@@ -113,3 +113,4 @@ pipeline {
 
     post { always { cleanWs() } }
 }
+

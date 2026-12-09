@@ -3,7 +3,7 @@ import { authService } from '../services/api/authService';
 import { useNavigate } from 'react-router-dom';
 import { roleService } from '../services/api/roleService';
 
-const APP_ID = import.meta.env.VITE_APP_ID || 'matac-frontend';
+const APP_ID = import.meta.env.VITE_APP_ID || 'urbanisme-frontend';
 
 const AdminAccessDialog = ({ onClose, token, userData }) => {
   const navigate = useNavigate();
@@ -66,7 +66,7 @@ const AdminAccessDialog = ({ onClose, token, userData }) => {
       return;
     }
 
-    const projectBUrl = "https://matac-commune.tsirylab.com/";
+    const projectBUrl = import.meta.env.VITE_ADMIN_URL || window.location.origin + "/";
     window.open(`${projectBUrl}/auth?token=${token}`, "_blank");
   };
 

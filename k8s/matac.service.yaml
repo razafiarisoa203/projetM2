@@ -1,14 +1,15 @@
-apiVersion: v1
+﻿apiVersion: v1
 kind: Service
 metadata:
-  name: matac-service
+  name: SIG-Urbain-service
   namespace: ${NAMESPACE}
 spec:
   selector:
-    app: matac
+    app: SIG-Urbain
   ports:
     - protocol: TCP
       port: 4015
       targetPort: 4015
       nodePort: 30050
   type: NodePort
+

@@ -228,7 +228,7 @@ export function buildArreteData(dossier, alignement = null) {
 /** Même format de QR que le PV d'alignement (texte de signature), signé par le Maire de l'alignement */
 export const arreteQrPayload = (d) =>
   [
-    "Arrêté d'autorisation de construire MATAC",
+    "Arrêté d'autorisation de construire",
     `N° ${d.numero}`,
     d.referenceAlignement ? `Réf. alignement ${d.referenceAlignement}` : null,
     "Le Maire",

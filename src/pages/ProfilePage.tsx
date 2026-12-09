@@ -224,7 +224,7 @@ const ProfilePage = () => {
                     <div className="flex-1">
                       <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{fullName}</h2>
                       <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        {profile.appUserRoles?.find((item: any) => item?.role?.application?.app_slug === "matac")?.role?.role_name ||
+                        {profile.appUserRoles?.find((item: any) => item?.role?.application?.app_slug === (import.meta.env.VITE_APP_ID || "urbanisme-frontend"))?.role?.role_name ||
                           profile.appUserRoles?.[0]?.role?.role_name ||
                           "Utilisateur"}
                       </p>

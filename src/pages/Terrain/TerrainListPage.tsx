@@ -459,7 +459,7 @@ const TerrainListPage = () => {
               Gestion des terrains
             </h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Retrouvez vos terrains et centralisez leurs informations dans MATAC.
+              Retrouvez vos terrains et centralisez leurs informations.
             </p>
           </div>
           <button

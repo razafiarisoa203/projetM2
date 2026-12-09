@@ -6,6 +6,7 @@ import { ssoApi } from "../services/api/ssoApi";
 import { ENV } from "../config/env";
 import { authService } from "../services/api/authService";
 import { getProfileCompletion } from "../utils/profileUtils";
+import { roleService } from "../services/api/roleService";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext(undefined);
@@ -49,7 +50,7 @@ export const AuthProvider = ({ children }) => {
       authService.setUserProfile(resolvedProfile);
     }
 
-    const resolvedUser = {
+    const resolvedUser: any = {
       ...tokenUser,
       ...(resolvedProfile || {}),
       user_id:
@@ -58,6 +59,18 @@ export const AuthProvider = ({ children }) => {
         tokenUser?.sub ||
         null,
     };
+
+    // Charger les r?les applicatifs (v?rification du r?le apr?s connexion)
+    if (resolvedUser.user_id && !Array.isArray(resolvedUser.appUserRoles)) {
+      try {
+        const roles = await roleService.getUserRoles(resolvedUser.user_id);
+        if (Array.isArray(roles) && roles.length > 0) {
+          resolvedUser.appUserRoles = roles.map((r: any) => ({ role: r }));
+        }
+      } catch (e) {
+        console.warn("[Auth] Impossible de charger les r?les utilisateur:", e);
+      }
+    }
 
     setUser(resolvedUser);
     return resolvedUser;
