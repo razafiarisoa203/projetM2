@@ -38,6 +38,18 @@ import BdluFiches from "../role/admin/BdluFiches";
 import BdluActions from "../role/admin/BdluActions";
 import AdminBdluServices from "../role/admin/AdminBdluServices";
 import AdminRoute from "../components/auth/AdminRoute";
+import GestionnaireProjet from "../role/gestionnaireprojet/GestionnaireProjet";
+import GestionnaireProjetRoute from "../components/auth/GestionnaireProjetRoute";
+import MaireDashboard from "../role/maire/MaireDashboard";
+import SlcDashboard from "../role/slc/SlcDashboard";
+import MaireRoute from "../components/auth/MaireRoute";
+import SlcRoute from "../components/auth/SlcRoute";
+import PartenaireRoute from "../components/auth/PartenaireRoute";
+import MontageProjetRoute from "../components/auth/MontageProjetRoute";
+import CitoyenRoute from "../components/auth/CitoyenRoute";
+import PartenaireDashboard from "../role/partenaire/PartenaireDashboard";
+import MontageProjetDashboard from "../role/montageprojet/MontageProjetDashboard";
+import CitoyenDashboard from "../role/citoyen/CitoyenDashboard";
 import UsersList from "../components/Users/UsersList";
 import RoleManagement from "../pages/RoleAppli/Role";
 import SuperAdminUsers from "../role/superadmin/SuperAdminUsers";
@@ -243,6 +255,66 @@ function App() {
             <ProfileRequiredRoute>
               <TerrainDetailPage />
             </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Gestionnaire de projet */}
+        <Route
+          path="/gestionnaire-projet"
+          element={
+            <GestionnaireProjetRoute>
+              <GestionnaireProjet />
+            </GestionnaireProjetRoute>
+          }
+        />
+
+        {/* Maire */}
+        <Route
+          path="/maire"
+          element={
+            <MaireRoute>
+              <MaireDashboard />
+            </MaireRoute>
+          }
+        />
+
+        {/* SLC */}
+        <Route
+          path="/slc"
+          element={
+            <SlcRoute>
+              <SlcDashboard />
+            </SlcRoute>
+          }
+        />
+
+        {/* Partenaire */}
+        <Route
+          path="/partenaire"
+          element={
+            <PartenaireRoute>
+              <PartenaireDashboard />
+            </PartenaireRoute>
+          }
+        />
+
+        {/* Montage projet */}
+        <Route
+          path="/montage-projet"
+          element={
+            <MontageProjetRoute>
+              <MontageProjetDashboard />
+            </MontageProjetRoute>
+          }
+        />
+
+        {/* Citoyen */}
+        <Route
+          path="/citoyen"
+          element={
+            <CitoyenRoute>
+              <CitoyenDashboard />
+            </CitoyenRoute>
           }
         />
 

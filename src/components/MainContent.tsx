@@ -215,7 +215,7 @@ const MainContent = () => {
     document.head.appendChild(link);
   }, []);
 
-  const { user } = useContext(AuthContext);
+  const { user, refreshUser } = useContext(AuthContext) as any;
   const userName =
     user?.user_pseudo ||
     user?.username ||
@@ -223,9 +223,19 @@ const MainContent = () => {
     [user?.citizen_name, user?.citizen_lastname].filter(Boolean).join(" ") ||
     t("common.connected");
 
-  const handleLogin = () => {
-    if (user) navigate(getHomeRouteForUser(user));
-    else loginWithYaho();
+  const handleLogin = async () => {
+    if (!user) {
+      loginWithYaho();
+      return;
+    }
+    let target = user;
+    try {
+      const fresh = await refreshUser?.();
+      if (fresh) target = fresh;
+    } catch (e) {
+      console.warn("[Auth] Impossible de rafraîchir le rôle depuis la gateway:", e);
+    }
+    navigate(getHomeRouteForUser(target));
   };
 
   const toggleTheme = () => {

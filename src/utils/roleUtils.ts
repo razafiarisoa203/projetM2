@@ -21,6 +21,65 @@ export function isAdmin(user: any): boolean {
   return names.some((r) => r === "admin" || r.includes("admin"));
 }
 
+export function isMaire(user: any): boolean {
+  const names = getRoleNames(user);
+  return names.some((r) => r === "maire" || r.includes("maire"));
+}
+
+export function isSlc(user: any): boolean {
+  const names = getRoleNames(user);
+  return names.some(
+    (r) =>
+      r === "slc" ||
+      r.includes("slc") ||
+      r === "service_local" ||
+      r === "service-local" ||
+      r === "service local" ||
+      r.includes("service_local") ||
+      r.includes("service-local") ||
+      r.includes("service local"),
+  );
+}
+
+export function isPartenaire(user: any): boolean {
+  const names = getRoleNames(user);
+  return names.some((r) => r === "partenaire" || r.includes("partenaire") || r === "partner" || r.includes("partner"));
+}
+
+export function isMontageProjet(user: any): boolean {
+  const names = getRoleNames(user);
+  return names.some(
+    (r) =>
+      r === "montage_projet" ||
+      r === "montage-projet" ||
+      r === "montage projet" ||
+      r.includes("montage_projet") ||
+      r.includes("montage-projet") ||
+      r.includes("montage projet") ||
+      (r.includes("montage") && r.includes("projet")),
+  );
+}
+
+export function isCitoyen(user: any): boolean {
+  const names = getRoleNames(user);
+  return names.some((r) => r === "citoyen" || r.includes("citoyen") || r === "citizen" || r.includes("citizen"));
+}
+
+export function isGestionnaireProjet(user: any): boolean {
+  const names = getRoleNames(user);
+  return names.some(
+    (r) =>
+      r === "gestionnaire_projet" ||
+      r === "gestionnaire-projet" ||
+      r === "gestionnaire de projet" ||
+      r === "project_manager" ||
+      r === "project-manager" ||
+      (r.includes("gestionnaire") && r.includes("projet")) ||
+      r.includes("project_manager") ||
+      r.includes("project-manager"),
+  );
+}
+
 export function getHomeRouteForUser(user: any): string {
   const names = getRoleNames(user);
 
@@ -33,6 +92,67 @@ export function getHomeRouteForUser(user: any): string {
   if (names.some((r) => r === "admin" || r.includes("admin"))) {
     return "/admin/bdlu";
   }
-  // autres r?les (gestionnaire, slc, maire, citoyen, etc.) -> dashboard
+  if (
+    names.some(
+      (r) =>
+        r === "gestionnaire_projet" ||
+        r === "gestionnaire-projet" ||
+        r === "gestionnaire de projet" ||
+        r === "project_manager" ||
+        r === "project-manager" ||
+        (r.includes("gestionnaire") && r.includes("projet")) ||
+        r.includes("project_manager") ||
+        r.includes("project-manager"),
+    )
+  ) {
+    return "/gestionnaire-projet";
+  }
+  if (names.some((r) => r === "maire" || r.includes("maire"))) {
+    return "/maire";
+  }
+  if (
+    names.some(
+      (r) =>
+        r === "slc" ||
+        r.includes("slc") ||
+        r === "service_local" ||
+        r === "service-local" ||
+        r === "service local" ||
+        r.includes("service_local") ||
+        r.includes("service-local") ||
+        r.includes("service local"),
+    )
+  ) {
+    return "/slc";
+  }
+  if (
+    names.some(
+      (r) => r === "partenaire" || r.includes("partenaire") || r === "partner" || r.includes("partner"),
+    )
+  ) {
+    return "/partenaire";
+  }
+  if (
+    names.some(
+      (r) =>
+        r === "montage_projet" ||
+        r === "montage-projet" ||
+        r === "montage projet" ||
+        r.includes("montage_projet") ||
+        r.includes("montage-projet") ||
+        r.includes("montage projet") ||
+        (r.includes("montage") && r.includes("projet")),
+    )
+  ) {
+    return "/montage-projet";
+  }
+  if (
+    names.some(
+      (r) => r === "citoyen" || r.includes("citoyen") || r === "citizen" || r.includes("citizen"),
+    )
+  ) {
+    return "/citoyen";
+  }
+  // autres r?les -> dashboard
   return "/dashboard";
 }
