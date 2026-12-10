@@ -36,6 +36,127 @@ const clearSession = () => {
   if (typeof sessionStorage !== "undefined") sessionStorage.clear();
 };
 
+const enrichUserWithCitizen = async (user) => {
+    if (!user || typeof user !== "object") return null;
+
+    const idCitizen = user.id_citizen;
+    const userId = user.user_id || user.id || authService.getUserId();
+
+    if (!idCitizen) {
+      return {
+        ...user,
+        user_id: userId,
+        citizen: user.citizen ?? null,
+      };
+    }
+
+    try {
+      const citizenResponse = await citoyenService.getCitizenData(idCitizen);
+      const citizen =
+        citizenResponse?.citizen ||
+        citizenResponse?.data?.citizen ||
+        citizenResponse?.data?.data?.citizen ||
+        citizenResponse?.data ||
+        citizenResponse;
+
+      return {
+        ...user,
+        user_id: userId,
+        id_citizen: idCitizen,
+        citizen,
+      };
+    } catch (citizenError) {
+      console.warn(
+        "Impossible de récupérer les données citoyen :",
+        citizenError
+      );
+      return {
+        ...user,
+        user_id: userId,
+        id_citizen: idCitizen,
+        citizen: user.citizen ?? null,
+      };
+    }
+  };
+
+  const getFallbackUser = async (token) => {
+    const userId = authService.getUserId();
+
+    if (userId) {
+      try {
+        const response = await axiosConfig.get(`/serviceauth/users/${userId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          _retry: true,
+        } as any);
+        const userById =
+          response.data?.user || response.data?.data || response.data;
+        if (userById && typeof userById === "object") {
+          return userById;
+        }
+      } catch (fallbackError) {
+        console.warn(
+          "Fallback /serviceauth/users/{id} indisponible :",
+          fallbackError
+        );
+      }
+    }
+
+    const tokenInfo = authService.getUserInfo() || {};
+
+    try {
+      const verifyResponse = await axiosConfig.get(
+        "/serviceauth/auth/verify-token",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          _retry: true,
+        } as any
+      );
+      const verifyUser =
+        verifyResponse.data?.user ||
+        verifyResponse.data?.data?.user ||
+        verifyResponse.data?.data ||
+        (verifyResponse.data?.user_id || verifyResponse.data?.email
+          ? verifyResponse.data
+          : null);
+
+      if (verifyUser && typeof verifyUser === "object") {
+        return {
+          ...tokenInfo,
+          ...verifyUser,
+          user_id:
+            verifyUser.user_id ||
+            verifyUser.id ||
+            tokenInfo.user_id ||
+            tokenInfo.sub ||
+            userId,
+        };
+      }
+    } catch (verifyError) {
+      console.warn(
+        "Fallback /serviceauth/auth/verify-token indisponible :",
+        verifyError
+      );
+    }
+
+    if (
+      tokenInfo.user_id ||
+      tokenInfo.sub ||
+      tokenInfo.email ||
+      tokenInfo.username
+    ) {
+      return {
+        ...tokenInfo,
+        user_id: tokenInfo.user_id || tokenInfo.sub || userId || null,
+      };
+    }
+
+    return null;
+  };
+
 export const authService = {
   setToken: (token) => {
     try {
@@ -148,37 +269,29 @@ export const authService = {
       });
       const user = response.data?.user || response.data?.data || response.data;
 
-      if (!user) return null;
-
-      const idCitizen = user.id_citizen;
-      const userId = user.user_id || authService.getUserId();
-
-      if (!idCitizen) {
-        return {
-          ...user,
-          user_id: userId,
-          citizen: null,
-        };
+      if (user) {
+        return await enrichUserWithCitizen(user);
       }
-
-      const citizenResponse = await citoyenService.getCitizenData(idCitizen);
-      const citizen =
-        citizenResponse?.citizen ||
-        citizenResponse?.data?.citizen ||
-        citizenResponse?.data?.data?.citizen ||
-        citizenResponse?.data ||
-        citizenResponse;
-
-      return {
-        ...user,
-        user_id: userId,
-        id_citizen: idCitizen,
-        citizen,
-      };
     } catch (error) {
-      console.error("Erreur lors de la récupération de l'utilisateur :", error);
-      return null;
+      console.warn(
+        "Endpoint /serviceauth/auth/profile indisponible, utilisation du fallback :",
+        error
+      );
     }
+
+    try {
+      const fallbackUser = await getFallbackUser(token);
+      if (fallbackUser) {
+        return await enrichUserWithCitizen(fallbackUser);
+      }
+    } catch (fallbackError) {
+      console.error(
+        "Erreur lors de la récupération de l'utilisateur :",
+        fallbackError
+      );
+    }
+
+    return null;
   },
 
   updateUser: async ({
