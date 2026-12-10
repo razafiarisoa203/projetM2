@@ -9,9 +9,18 @@ import {
   LayoutDashboard,
   MapPinPen,
   CreditCard,
+  Users,
+  Shield,
+  KeyRound,
+  ScrollText,
+  Layers3,
+  Briefcase,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import { getRoleNames, isAdmin, isSuperAdmin } from "../utils/roleUtils";
 
 // match = chemins qui doivent garder l'entrée active (pages de détails, etc.)
 const mainItems = [
@@ -21,11 +30,116 @@ const mainItems = [
     path: "/dashboard",
     match: ["/dashboard"],
   },
+  {
+    title: "Alignement",
+    icon: Ruler,
+    path: "/alignement-list",
+    match: ["/alignement-list", "/alignement", "/alignment-details"],
+  },
+  {
+    title: "Permis de Construire",
+    icon: Building2,
+    path: "/permis-list",
+    match: ["/permis-list", "/permis", "/permis-details"],
+  },
+  {
+    title: "Permis de Remblayage",
+    icon: Mountain,
+    path: "/permis-remblai",
+    match: ["/permis-remblai"],
+  },
+  {
+    title: "Prescription d'urbanisme",
+    icon: MapPinPen,
+    path: "/prescription-urbanisme",
+    match: ["/prescription-urbanisme"],
+  },
+  {
+    title: "Terrain",
+    icon: Map,
+    path: "/terrain",
+    match: ["/terrain"],
+  },
+  {
+    title: "Paiements",
+    icon: CreditCard,
+    path: "/paiements",
+    match: ["/paiements"],
+  },
+];
+
+const accountItems = [
+  {
+    title: "Mon profil",
+    icon: User,
+    path: "/profil",
+    match: ["/profil"],
+  },
+  {
+    title: "Paramètres",
+    icon: Settings,
+    path: "/parametres",
+    match: ["/parametres"],
+  },
+];
+
+const adminItems = [
+  {
+    title: "Bureau BDLU",
+    icon: Layers3,
+    path: "/admin/bdlu",
+    match: ["/admin/bdlu"],
+  },
+  {
+    title: "Services BDLU",
+    icon: Briefcase,
+    path: "/admin/bdlu/services",
+    match: ["/admin/bdlu/services"],
+  },
+  {
+    title: "Tableau admin",
+    icon: ShieldCheck,
+    path: "/admin-dashboard",
+    match: ["/admin-dashboard"],
+  },
+];
+
+const superAdminItems = [
+  {
+    title: "Utilisateurs",
+    icon: Users,
+    path: "/superadmin/utilisateurs",
+    match: ["/superadmin/utilisateurs"],
+  },
+  {
+    title: "Rôles",
+    icon: Shield,
+    path: "/superadmin/roles",
+    match: ["/superadmin/roles"],
+  },
+  {
+    title: "Permissions",
+    icon: KeyRound,
+    path: "/superadmin/permissions",
+    match: ["/superadmin/permissions"],
+  },
+  {
+    title: "Audit",
+    icon: ScrollText,
+    path: "/superadmin/audit",
+    match: ["/superadmin/audit"],
+  },
 ];
 
 const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const auth = useContext(AuthContext) as any;
+  const user = auth?.user;
+
+  const superAdmin = isSuperAdmin(user);
+  const admin = isAdmin(user) && !superAdmin;
+  const roleNames = getRoleNames(user);
 
   const isActive = (item) =>
     item.match.some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -78,6 +192,24 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
           Menu principal
         </p>
         <ul className="space-y-1">{mainItems.map(renderItem)}</ul>
+
+        {(superAdmin || admin) && (
+          <>
+            <div className="my-4 border-t border-gray-100 dark:border-gray-700" />
+            <p className="px-3 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              {superAdmin ? "Superadministration" : "Administration"}
+            </p>
+            <ul className="space-y-1">
+              {(superAdmin ? superAdminItems : adminItems).map(renderItem)}
+            </ul>
+          </>
+        )}
+
+        <div className="my-4 border-t border-gray-100 dark:border-gray-700" />
+        <p className="px-3 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          Compte et préférences
+        </p>
+        <ul className="space-y-1">{accountItems.map(renderItem)}</ul>
       </nav>
 
       {/* Carte du bas */}
@@ -90,6 +222,11 @@ const Sidebar = ({ isSidebarOpen, toggleSidebar, isMobile }) => {
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             Portail de gestion des infrastructures urbaines
           </p>
+          {roleNames.length > 0 ? (
+            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+              {roleNames[0]}
+            </p>
+          ) : null}
         </div>
       </div>
     </aside>

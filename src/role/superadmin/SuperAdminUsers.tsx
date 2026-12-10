@@ -1,8 +1,11 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
-import { Eye, RefreshCw, Search, ShieldPlus, X } from "lucide-react";
+import { AlertTriangle, Eye, Pencil, Plus, RefreshCw, Search, ShieldPlus, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import SuperAdminLayout from "./SuperAdminLayout";
+import CreateUserModal from "./CreateUserModal";
+import EditUserModal from "./EditUserModal";
 import { getUsers } from "../../services/api/userService";
+import { authService } from "../../services/api/authService";
 import { citoyenService } from "../../services/api/citoyenService";
 import { roleService } from "../../services/api/roleService";
 import { buildCitizenPhotoUrl } from "../../utils/urlHelper";
@@ -40,6 +43,14 @@ function pickUserId(u: any) {
   return u?.user_id || u?.id || null;
 }
 
+function roleIdsOf(u: any): number[] {
+  if (!Array.isArray(u?.appUserRoles)) return [];
+  return u.appUserRoles
+    .map((ur: any) => ur?.role?.role_id ?? ur?.role?.id)
+    .filter((v: any) => v !== undefined && v !== null)
+    .map((v: any) => Number(v));
+}
+
 function display(v: any) {
   if (v === null || v === undefined) return "";
   return String(v).trim();
@@ -57,8 +68,12 @@ export default function SuperAdminUsers() {
 
   const [roles, setRoles] = useState<any[]>([]);
   const [roleTarget, setRoleTarget] = useState<any | null>(null);
-  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
   const [savingRole, setSavingRole] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [editTarget, setEditTarget] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -135,8 +150,11 @@ export default function SuperAdminUsers() {
 
   const openRoleModal = (u: any) => {
     setRoleTarget(u);
-    const current = u?.appUserRoles?.[0]?.role?.role_id ?? u?.appUserRoles?.[0]?.role?.id ?? "";
-    setSelectedRoleId(current ? String(current) : "");
+    setSelectedRoleIds(roleIdsOf(u));
+  };
+
+  const toggleRole = (id: number) => {
+    setSelectedRoleIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const assignRole = async () => {
@@ -146,21 +164,54 @@ export default function SuperAdminUsers() {
       toast.error("ID utilisateur introuvable.");
       return;
     }
-    if (!selectedRoleId) {
-      toast.error("Sélectionnez un rôle.");
+
+    const currentIds = roleIdsOf(roleTarget);
+    const added = selectedRoleIds.filter((id) => !currentIds.includes(id));
+    const removed = currentIds.filter((id) => !selectedRoleIds.includes(id));
+
+    if (added.length === 0 && removed.length === 0) {
+      toast.info("Aucune modification à enregistrer.");
+      setRoleTarget(null);
       return;
     }
+
     setSavingRole(true);
     try {
-      await roleService.assignUserRoles(userId, [parseInt(selectedRoleId, 10)], ROLES_APP_ID);
-      toast.success("Rôle assigné avec succès.");
+      if (added.length > 0) {
+        await roleService.assignUserRoles(userId, added, ROLES_APP_ID);
+      }
+      if (removed.length > 0) {
+        await roleService.removeUserRoles(userId, removed, ROLES_APP_ID);
+      }
+      toast.success("Rôles mis à jour avec succès.");
       setRoleTarget(null);
       await load();
     } catch (e: any) {
       console.error(e);
-      toast.error(e?.response?.data?.message || e?.message || "Erreur lors de l'assignation du rôle.");
+      toast.error(e?.response?.data?.message || e?.message || "Erreur lors de la mise à jour des rôles.");
     } finally {
       setSavingRole(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const userId = pickUserId(deleteTarget);
+    if (!userId) {
+      toast.error("ID utilisateur introuvable.");
+      return;
+    }
+    setDeleting(true);
+    try {
+      await authService.deleteUserById(userId);
+      toast.success("Utilisateur supprimé avec succès.");
+      setDeleteTarget(null);
+      await load();
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.response?.data?.message || e?.message || "Erreur lors de la suppression de l'utilisateur.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -184,6 +235,9 @@ export default function SuperAdminUsers() {
             <button onClick={load} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 hover:bg-gray-50">
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
               Actualiser
+            </button>
+            <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
+              <Plus className="w-4 h-4" /> Nouvel utilisateur
             </button>
           </div>
         </div>
@@ -218,7 +272,7 @@ export default function SuperAdminUsers() {
                       const email = display(u?.user_email || u?.citizen_email || u?.email);
                       const rolesList = Array.isArray(u?.appUserRoles) ? u.appUserRoles.map((ur: any) => ur?.role?.role_name).filter(Boolean) : [];
                       return (
-                        <tr key={idCitizen ? String(idCitizen) : String(u?.user_id || u?.id || `row-${idx}`)} className="hover:bg-gray-50">
+                        <tr key={`${pickUserId(u) || idCitizen || "row"}-${idx}`} className="hover:bg-gray-50">
                           <td className="px-5 py-3">
                             <div className="flex items-center gap-3">
                               {photo ? (
@@ -248,7 +302,7 @@ export default function SuperAdminUsers() {
                               <button
                                 onClick={() => openRoleModal(u)}
                                 className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100"
-                                title="Assigner un rôle"
+                                title="Gérer les rôles"
                               >
                                 <ShieldPlus className="w-4 h-4" />
                               </button>
@@ -258,6 +312,20 @@ export default function SuperAdminUsers() {
                                 title="Voir les détails"
                               >
                                 <Eye className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setEditTarget(u)}
+                                className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-sky-700 bg-sky-50 hover:bg-sky-100"
+                                title="Modifier l'utilisateur"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setDeleteTarget(u)}
+                                className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-red-700 bg-red-50 hover:bg-red-100"
+                                title="Supprimer l'utilisateur"
+                              >
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           </td>
@@ -348,7 +416,7 @@ export default function SuperAdminUsers() {
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <h3 className="text-lg font-semibold text-gray-900">Assigner un rôle</h3>
+                <h3 className="text-lg font-semibold text-gray-900">Gérer les rôles</h3>
                 <p className="text-sm text-gray-500 mt-0.5">{fullName(roleTarget) || roleTarget?.user_email || "Utilisateur"}</p>
               </div>
               <button onClick={() => setRoleTarget(null)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-md hover:bg-gray-100">
@@ -358,7 +426,7 @@ export default function SuperAdminUsers() {
 
             <div className="space-y-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">Rôle actuel</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">Rôles actuels</p>
                 <div className="flex flex-wrap gap-1 min-h-[24px]">
                   {(Array.isArray(roleTarget?.appUserRoles) ? roleTarget.appUserRoles.map((ur: any) => ur?.role?.role_name).filter(Boolean) : []).map((r: string) => (
                     <span key={r} className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">{r}</span>
@@ -368,26 +436,102 @@ export default function SuperAdminUsers() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nouveau rôle</label>
-                <select
-                  value={selectedRoleId}
-                  onChange={(e) => setSelectedRoleId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 bg-white"
-                >
-                  <option value="">Sélectionner un rôle</option>
-                  {roles.map((r: any) => {
-                    const id = r.role_id ?? r.id;
-                    return <option key={String(id)} value={String(id)}>{r.role_name || r.name || `Rôle #${id}`}</option>;
-                  })}
-                </select>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-gray-700">Sélectionner les rôles</label>
+                  <span className="text-[11px] text-gray-500">{selectedRoleIds.length} sélectionné(s)</span>
+                </div>
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100">
+                  {roles.length === 0 ? (
+                    <p className="px-3 py-4 text-sm text-gray-400">Aucun rôle disponible.</p>
+                  ) : (
+                    roles.map((r: any) => {
+                      const id = Number(r.role_id ?? r.id);
+                      const checked = selectedRoleIds.includes(id);
+                      return (
+                        <label
+                          key={String(id)}
+                          className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${checked ? "bg-emerald-50/70" : "hover:bg-gray-50"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleRole(id)}
+                            className="h-4 w-4 rounded border-gray-300 accent-emerald-600 focus:ring-emerald-500/40"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium text-gray-900 truncate">{r.role_name || r.name || `Rôle #${id}`}</span>
+                            {r.role_slug ? <span className="block text-[11px] text-gray-500 font-mono truncate">{r.role_slug}</span> : null}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setRoleTarget(null)} className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50">Annuler</button>
-                <button type="button" onClick={assignRole} disabled={savingRole || !selectedRoleId} className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-60">
-                  {savingRole ? "Enregistrement..." : "Assigner"}
+                <button type="button" onClick={assignRole} disabled={savingRole} className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-60">
+                  {savingRole ? "Enregistrement..." : "Enregistrer"}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCreate && (
+        <CreateUserModal
+          roles={roles}
+          onClose={() => setShowCreate(false)}
+          onCreated={load}
+        />
+      )}
+
+      {editTarget && (
+        <EditUserModal
+          user={editTarget}
+          onClose={() => setEditTarget(null)}
+          onUpdated={load}
+        />
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => !deleting && setDeleteTarget(null)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-lg font-semibold text-gray-900">Supprimer l'utilisateur</h3>
+                <p className="mt-1 text-sm text-gray-600">
+                  Voulez-vous vraiment supprimer{" "}
+                  <span className="font-medium text-gray-900">
+                    {fullName(deleteTarget) || deleteTarget?.user_email || deleteTarget?.email || "cet utilisateur"}
+                  </span>{" "}
+                  ? Cette action est irréversible.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-60"
+              >
+                <Trash2 className="w-4 h-4" />
+                {deleting ? "Suppression..." : "Supprimer"}
+              </button>
             </div>
           </div>
         </div>

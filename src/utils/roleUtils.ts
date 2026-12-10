@@ -31,7 +31,7 @@ export function getHomeRouteForUser(user: any): string {
     return "/superadmin/utilisateurs";
   }
   if (names.some((r) => r === "admin" || r.includes("admin"))) {
-    return "/admin-dashboard";
+    return "/admin/bdlu";
   }
   // autres r?les (gestionnaire, slc, maire, citoyen, etc.) -> dashboard
   return "/dashboard";

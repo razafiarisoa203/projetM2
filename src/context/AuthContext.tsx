@@ -60,16 +60,24 @@ export const AuthProvider = ({ children }) => {
         null,
     };
 
-    // Charger les r?les applicatifs (v?rification du r?le apr?s connexion)
-    if (resolvedUser.user_id && !Array.isArray(resolvedUser.appUserRoles)) {
+    // Rôles : le profil /auth/profile renvoie déjà appUserRoles (source fraîche
+    // et filtrée par application). On ne fetch qu'en dernier recours.
+    if (Array.isArray(resolvedProfile?.appUserRoles)) {
+      resolvedUser.appUserRoles = resolvedProfile.appUserRoles;
+    } else if (Array.isArray(resolvedProfile?.roles)) {
+      resolvedUser.appUserRoles = resolvedProfile.roles;
+    } else if (resolvedUser.user_id) {
       try {
         const roles = await roleService.getUserRoles(resolvedUser.user_id);
-        if (Array.isArray(roles) && roles.length > 0) {
-          resolvedUser.appUserRoles = roles.map((r: any) => ({ role: r }));
-        }
+        resolvedUser.appUserRoles = Array.isArray(roles)
+          ? roles.map((r: any) => ({ role: r }))
+          : [];
       } catch (e) {
         console.warn("[Auth] Impossible de charger les r?les utilisateur:", e);
+        resolvedUser.appUserRoles = [];
       }
+    } else {
+      resolvedUser.appUserRoles = [];
     }
 
     setUser(resolvedUser);

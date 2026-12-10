@@ -419,6 +419,72 @@ export const authService = {
     return response.data;
   },
 
+  deleteUserById: async (userId) => {
+    const token = authService.getToken();
+
+    const response = await axiosConfig.delete(`/serviceauth/users/${userId}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return response.data;
+  },
+
+  // Met à jour partiellement l'utilisateur ET son citoyen en une seule requête.
+  // Champs non fournis = inchangés (voir UpdateUserWithCitizenDto).
+  updateUserWithCitizen: async (userId, formData) => {
+    const token = authService.getToken();
+
+    const response = await axiosConfig.patch(
+      `/serviceauth/users/${userId}/with-citizen`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    return response.data;
+  },
+
+  createUserByAdmin: async (data) => {
+    const formData = new FormData();
+    const append = (key, value) => {
+      if (value === undefined || value === null) return;
+      if (typeof value === "string" && value.trim() === "") return;
+      formData.append(key, value as any);
+    };
+
+    append("user_pseudo", data.user_pseudo);
+    append("user_email", data.user_email);
+    append("user_password", data.user_password);
+    append("user_phone", data.user_phone);
+    append("municipality_id", data.municipality_id);
+
+    append("citizen_name", data.citizen_name);
+    append("citizen_lastname", data.citizen_lastname);
+    append("citizen_national_card_number", data.citizen_national_card_number);
+    append("citizen_adress", data.citizen_adress);
+    append("citizen_national_card_location", data.citizen_national_card_location);
+    append("citizen_national_card_date", data.citizen_national_card_date);
+    append("fokotany_formatted_id", data.fokotany_formatted_id);
+
+    if (data.citizen_photo instanceof File) {
+      formData.append("citizen_photo", data.citizen_photo);
+    }
+
+    const response = await axiosConfig.post(
+      "/serviceauth/users/register-with-citizen-short",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    );
+
+    return response.data;
+  },
+
   forgotPassword: async (email) => {
     try {
       // Appelle l'endpoint d'authentification pour enregistrer la demande.

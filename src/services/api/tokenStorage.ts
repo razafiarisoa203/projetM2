@@ -6,7 +6,15 @@
 const APP_JWT_KEY = "app_jwt";
 
 export const setAppToken = (token) => {
-  if (token) sessionStorage.setItem(APP_JWT_KEY, token);
+  if (!token) return;
+  // Nouveau compte connecté : le profil en cache appartient à la session précédente.
+  // Sans ce nettoyage, l'ancien profil (et ses rôles, ex. superadmin) reste fusionné
+  // dans getUserInfo() et fausse la détection du rôle.
+  const previous = sessionStorage.getItem(APP_JWT_KEY);
+  if (previous && previous !== token) {
+    sessionStorage.removeItem("user_profile");
+  }
+  sessionStorage.setItem(APP_JWT_KEY, token);
 };
 
 export const getAppToken = () => {

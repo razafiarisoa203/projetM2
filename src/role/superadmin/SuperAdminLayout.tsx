@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { AuthContext } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContext";
 import { authService } from "../../services/api/authService";
 import { logout as ssoLogout } from "../../utils/logout";
 
@@ -62,9 +63,31 @@ export default function SuperAdminLayout({ children, title }: Props) {
   const auth = useContext(AuthContext) as any;
   const ctxUser = auth?.user;
 
+  const { isDarkMode } = useTheme();
+  const isDarkModeRef = useRef(isDarkMode);
+
   const [profile, setProfile] = useState(() => resolveProfile(authService.getUserInfo()));
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  // L'espace superadmin reste toujours en thème clair :
+  // on retire la classe "dark" de <html> tant que le layout est monté.
+  useEffect(() => {
+    isDarkModeRef.current = isDarkMode;
+  }, [isDarkMode]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove("dark");
+    const observer = new MutationObserver(() => {
+      if (root.classList.contains("dark")) root.classList.remove("dark");
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      observer.disconnect();
+      root.classList.toggle("dark", isDarkModeRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (ctxUser) {

@@ -32,6 +32,12 @@ import TerrainAddByReferencePage from '../pages/Terrain/TerrainAddByReferencePag
 
 // Admin & Profile
 import AdminDashboard from "../pages/Admin/AdminDashboard";
+import AdminBdlu from "../role/admin/AdminBdlu";
+import BdluCouches from "../role/admin/BdluCouches";
+import BdluFiches from "../role/admin/BdluFiches";
+import BdluActions from "../role/admin/BdluActions";
+import AdminBdluServices from "../role/admin/AdminBdluServices";
+import AdminRoute from "../components/auth/AdminRoute";
 import UsersList from "../components/Users/UsersList";
 import RoleManagement from "../pages/RoleAppli/Role";
 import SuperAdminUsers from "../role/superadmin/SuperAdminUsers";
@@ -241,6 +247,47 @@ function App() {
         />
 
         {/* Admin */}
+        <Route path="/admin" element={<Navigate to="/admin/bdlu" replace />} />
+        <Route
+          path="/admin/bdlu"
+          element={
+            <AdminRoute>
+              <AdminBdlu />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/bdlu/couches"
+          element={
+            <AdminRoute>
+              <BdluCouches />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/bdlu/fiches-techniques"
+          element={
+            <AdminRoute>
+              <BdluFiches />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/bdlu/actions-services"
+          element={
+            <AdminRoute>
+              <BdluActions />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/bdlu/services"
+          element={
+            <AdminRoute>
+              <AdminBdluServices />
+            </AdminRoute>
+          }
+        />
         <Route
           path="/admin-dashboard"
           element={

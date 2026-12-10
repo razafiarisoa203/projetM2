@@ -53,80 +53,40 @@ export const roleService = {
     }
   },
 
-  // Récupérer les rôles d'un utilisateur pour l'application
+  // Récupérer les rôles d'un utilisateur pour l'application.
+  // NB: l'API n'expose pas GET /users/{id}/roles. Les rôles sont embarqués
+  // dans l'utilisateur (appUserRoles). On ne retombe JAMAIS sur /roles sans
+  // filtre utilisateur : cela renverrait tous les rôles de toutes les apps.
   async getUserRoles(userId) {
     try {
-      if (!userId) {
-        console.error('ID utilisateur manquant pour la récupération des rôles');
-        return [];
-      }
+      if (!userId) return [];
 
       const token = getAppToken();
-      if (!token) {
-        throw new Error('Non authentifié');
-      }
+      if (!token) throw new Error('Non authentifié');
 
-      const appId = import.meta.env.VITE_APP_ID || APP_ID;
+      const response = await axiosConfig.get(`serviceauth/users/${userId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
 
-      try {
-        const response = await axiosConfig.get(
-          `serviceauth/users/${userId}/roles`,
-          {
-            params: {
-              applicationId: appId
-            },
-            headers: { Authorization: `Bearer ${token}` }
-          }
-        );
+      const user = response.data?.user || response.data?.data || response.data || {};
+      const raw = user?.appUserRoles || user?.roles || response.data?.appUserRoles || [];
+      const list = Array.isArray(raw) ? raw : [];
 
-        let roles = [];
-        if (response.data && Array.isArray(response.data.data)) {
-          roles = response.data.data;
-        } else if (response.data && response.data.roles) {
-          roles = Array.isArray(response.data.roles) ? response.data.roles : [response.data.roles];
-        } else if (Array.isArray(response.data)) {
-          roles = response.data;
-        }
-
-        roles = roles.map(role => ({
-          id: role.id || role.role_id,
-          role_id: role.role_id || role.id,
-          role_name: role.role_name || role.name || role.role_name,
-          role_slug: role.role_slug || role.slug || '',
-          application: role.application || {
-            app_id: role.app_id || role.application_id || appId,
-            app_name: role.app_name || role.application_name || 'Inconnu'
-          },
-          application_id: role.application_id || (role.application ? role.application.app_id : null) || appId,
-          ...role
-        }));
-        return roles;
-
-      } catch (endpointError) {
-
-        const response = await axiosConfig.get(
-          'serviceauth/roles',
-          {
-            params: {
-              userId: userId,
-              applicationId: appId
-            },
-            headers: { Authorization: `Bearer ${token}` }
-          }
-        );
-
-        let roles = [];
-        if (response.data && Array.isArray(response.data.data)) {
-          roles = response.data.data;
-        } else if (response.data && response.data.roles) {
-          roles = Array.isArray(response.data.roles) ? response.data.roles : [response.data.roles];
-        } else if (Array.isArray(response.data)) {
-          roles = response.data;
-        }
-        return roles;
-      }
+      return list
+        .map((item) => {
+          const role = item?.role || item || {};
+          return {
+            id: role.id ?? role.role_id,
+            role_id: role.role_id ?? role.id,
+            role_name: role.role_name ?? role.name,
+            role_slug: role.role_slug ?? role.slug ?? '',
+            application: role.application,
+            application_id: role.application_id ?? role.application?.app_id,
+          };
+        })
+        .filter((r) => r.role_id || r.id || r.role_name || r.role_slug);
     } catch (error) {
-
+      console.error('Erreur lors de la récupération des rôles utilisateur:', error);
       return [];
     }
   },
@@ -160,7 +120,7 @@ export const roleService = {
           'serviceauth/users',
           {
             params: {
-              applicationId: appId
+              application_id: appId
             },
             headers: { Authorization: `Bearer ${token}` },
             timeout: 15000

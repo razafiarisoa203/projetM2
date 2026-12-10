@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { loginWithYaho, registerWithYaho } from "../auth/authActions";
 import { AuthContext } from "../context/AuthContext";
+import { getHomeRouteForUser } from "../utils/roleUtils";
 import {
   Map,
   BarChart3,
@@ -223,7 +224,7 @@ const MainContent = () => {
     t("common.connected");
 
   const handleLogin = () => {
-    if (user) navigate("/dashboard");
+    if (user) navigate(getHomeRouteForUser(user));
     else loginWithYaho();
   };
 
