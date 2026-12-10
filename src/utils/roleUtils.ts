@@ -154,5 +154,5 @@ export function getHomeRouteForUser(user: any): string {
     return "/citoyen";
   }
   // autres r?les -> dashboard
-  return "/dashboard";
+  return "/dashboard-client";
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Handshake, Pencil, Plus, Target, Trash2, TrendingUp, Wallet, X } from "lucide-react";
+import { Handshake, MapPinned, Pencil, Plus, Target, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 import { toast } from "react-toastify";
 import RoleLayout, { type RoleNavItem } from "../../components/RoleLayout";
 
@@ -51,6 +51,7 @@ const formatBudget = (value: number) => `${new Intl.NumberFormat("fr-FR").format
 
 const navItems: RoleNavItem[] = [
   { to: "/partenaire", label: "Projets suivis", icon: Handshake, hint: "Projets financés / suivis", exact: true },
+  { to: "/carte-toliara", label: "Carte Toliara 1", icon: MapPinned, hint: "Localisation des infrastructures" },
 ];
 
 function ProjetModal({

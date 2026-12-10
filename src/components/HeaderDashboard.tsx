@@ -24,7 +24,7 @@ import { logout as ssoLogout } from "../utils/logout";
 
 // Libellé du fil d'Ariane selon la page
 const PAGE_LABELS = [
-  { match: ["/dashboard"], parent: "Tableau de Bord", current: "Vue d'ensemble" },
+  { match: ["/dashboard-client"], parent: "Tableau de Bord", current: "Vue d'ensemble" },
   { match: ["/alignement-list"], parent: "Alignement", current: "Liste des alignements" },
   { match: ["/alignment-details"], parent: "Alignement", current: "Détails" },
   { match: ["/alignement"], parent: "Alignement", current: "Nouvelle demande" },
@@ -289,12 +289,12 @@ const HeaderDashboard = ({
 
         <nav className="flex items-center gap-2 text-sm min-w-0" aria-label="Breadcrumb">
           <Link
-            to="/dashboard"
+            to="/dashboard-client"
             className="font-medium text-gray-900 dark:text-white hover:text-[#269745] transition-colors truncate"
           >
             Tableau de Bord
           </Link>
-          {pathname !== "/dashboard" && crumbs.parent !== "Tableau de Bord" && (
+          {pathname !== "/dashboard-client" && crumbs.parent !== "Tableau de Bord" && (
             <>
               <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
               <span className="text-gray-900 dark:text-white truncate hidden sm:inline">

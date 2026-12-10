@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, FileText, Gavel, Plus, Trash2, X, XCircle } from "lucide-react";
+import { CheckCircle2, FileText, Gavel, MapPinned, Plus, Trash2, X, XCircle } from "lucide-react";
 import { toast } from "react-toastify";
 import RoleLayout, { type RoleNavItem } from "../../components/RoleLayout";
 
@@ -47,6 +47,7 @@ const formatDate = (iso: string) => (iso ? new Date(iso).toLocaleDateString("fr-
 
 const navItems: RoleNavItem[] = [
   { to: "/maire", label: "Demandes à statuer", icon: Gavel, hint: "Validation des dossiers", exact: true },
+  { to: "/carte-toliara", label: "Carte Toliara 1", icon: MapPinned, hint: "Localisation des infrastructures" },
 ];
 
 function DemandeModal({

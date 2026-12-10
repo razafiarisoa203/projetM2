@@ -35,8 +35,8 @@ const ProfileRequiredRoute = ({ children }: { children: any }) => {
     return <Navigate to={home} replace />;
   }
 
-  const onDashboard = location.pathname === "/dashboard" || location.pathname === "/dashboard-client";
-  if (onDashboard && home !== "/dashboard") {
+  const onDashboard = location.pathname === "/dashboard-client" || location.pathname === "/dashboard";
+  if (onDashboard && home !== "/dashboard-client") {
     return <Navigate to={home} replace />;
   }
 

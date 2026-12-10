@@ -47,7 +47,7 @@ function NavigationBar({ activeSection, setActiveSection }) {
 
   const handleAuthClick = () => {
     if (user) {
-      navigate('/dashboard');
+      navigate('/dashboard-client');
     } else {
       loginWithYaho();
     }

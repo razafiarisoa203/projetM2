@@ -490,7 +490,7 @@ function Allignement() {
 
               <button
                 type="button"
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate('/dashboard-client')}
                 className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-medium border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors shrink-0"
               >
                 <ArrowLeft className="w-4 h-4 text-gray-500" />

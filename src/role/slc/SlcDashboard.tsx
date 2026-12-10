@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { ClipboardCheck, FileText, Inbox, Plus, Send, Trash2, X } from "lucide-react";
+import { ClipboardCheck, FilePlus2, FileText, Inbox, MapPinned, Plus, Send, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import RoleLayout, { type RoleNavItem } from "../../components/RoleLayout";
+import SlcFichesPanel from "./SlcFichesPanel";
+import CarteToliaraPanel from "../../components/map/CarteToliaraPanel";
 
 type DossierStatut = "recu" | "en_instruction" | "transmis";
 
@@ -178,6 +180,7 @@ function DossierModal({
 }
 
 export default function SlcDashboard() {
+  const [section, setSection] = useState<"dossiers" | "fiches" | "carte">("dossiers");
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -213,8 +216,43 @@ export default function SlcDashboard() {
     { label: "Transmis", value: String(stats.transmis), icon: Send, tone: "bg-emerald-50 text-emerald-700" },
   ];
 
+  const tabs = [
+    { key: "dossiers" as const, label: "Dossiers reçus", icon: Inbox },
+    { key: "fiches" as const, label: "Fiches techniques", icon: FilePlus2 },
+    { key: "carte" as const, label: "Carte Toliara 1", icon: MapPinned },
+  ];
+
+  const sectionTitle =
+    section === "dossiers" ? "Dossiers reçus" : section === "fiches" ? "Fiches techniques" : "Carte de Toliara 1";
+
   return (
-    <RoleLayout title="Dossiers reçus" roleLabel="SLC" navItems={navItems} tone="sky">
+    <RoleLayout title={sectionTitle} roleLabel="SLC" navItems={navItems} tone="sky">
+      <div className="mb-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = section === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setSection(tab.key)}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                active ? "bg-sky-600 text-white" : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {section === "fiches" ? (
+        <SlcFichesPanel />
+      ) : section === "carte" ? (
+        <CarteToliaraPanel />
+      ) : (
+        <>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(({ label, value, icon: Icon, tone }) => (
           <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -329,6 +367,8 @@ export default function SlcDashboard() {
           onClose={() => setModalOpen(false)}
           onSubmit={addDossier}
         />
+      )}
+        </>
       )}
     </RoleLayout>
   );

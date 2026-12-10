@@ -23,6 +23,7 @@ import ConstructionListPage from "../pages/ConstructionListPage";
 import ConstructionDetailsPage from '../pages/ConstructionDetailsPage';
 import PermisRemblai from '../pages/PermisRemblai';
 import PrescriptionUrbanisme from '../pages/PrescriptionUrbanisme';
+import CarteToliara from '../pages/CarteToliara';
 
 // Terrain
 import TerrainListPage from '../pages/Terrain/TerrainListPage';
@@ -114,14 +115,7 @@ function App() {
         />
 
         {/* Protected Routes */}
-        <Route
-            path="/dashboard"
-            element={
-              <ProfileRequiredRoute>
-                <DashboardClient />
-              </ProfileRequiredRoute>
-            }
-          />
+        <Route path="/dashboard" element={<Navigate to="/dashboard-client" replace />} />
         <Route
           path="/dashboard-client"
           element={
@@ -194,6 +188,16 @@ function App() {
           element={
             <ProfileRequiredRoute>
               <PrescriptionUrbanisme />
+            </ProfileRequiredRoute>
+          }
+        />
+
+        {/* Carte Toliara 1 */}
+        <Route
+          path="/carte-toliara"
+          element={
+            <ProfileRequiredRoute>
+              <CarteToliara />
             </ProfileRequiredRoute>
           }
         />

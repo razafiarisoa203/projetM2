@@ -89,7 +89,7 @@ const AdminAccessDialog = ({ onClose, token, userData }) => {
       authService.stayAsClient();
     }
     // Rediriger vers le tableau de bord client
-    navigate('/dashboard');
+    navigate('/dashboard-client');
     onClose();
   };
 
@@ -118,7 +118,7 @@ const AdminAccessDialog = ({ onClose, token, userData }) => {
       // Si pas de rôles admin après chargement, fermer le dialog et rediriger
       setShouldShow(false);
       setTimeout(() => {
-        navigate('/dashboard');
+        navigate('/dashboard-client');
         onClose();
       }, 100);
     }

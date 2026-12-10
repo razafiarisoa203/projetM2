@@ -11,6 +11,8 @@ import {
   Bell,
   ChevronRight,
   ChevronDown,
+  MapPinned,
+  Settings,
   UserRound,
 } from "lucide-react";
 import { AuthContext } from "../../context/AuthContext";
@@ -29,6 +31,7 @@ const navItems = [
   { to: "/superadmin/roles", label: "Rôles", icon: Shield, hint: "Rôles applicatifs" },
   { to: "/superadmin/permissions", label: "Permissions", icon: KeyRound, hint: "Droits d'accès" },
   { to: "/superadmin/audit", label: "Audit", icon: ScrollText, hint: "Journal d'activité" },
+  { to: "/carte-toliara", label: "Carte Toliara 1", icon: MapPinned, hint: "Cartographie Toliara 1" },
 ];
 
 function getInitials(name: string) {
@@ -181,7 +184,7 @@ export default function SuperAdminLayout({ children, title }: Props) {
 
         <div className="p-3 border-t border-slate-100">
           <button
-            onClick={() => navigate("/dashboard")}
+            onClick={() => navigate("/dashboard-client")}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
           >
             <span className="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center">
@@ -241,6 +244,15 @@ export default function SuperAdminLayout({ children, title }: Props) {
                   >
                     <UserRound className="w-4 h-4" />
                     Mon profil
+                  </Link>
+                  <Link
+                    to="/parametres"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    <Settings className="w-4 h-4" />
+                    Paramètres
                   </Link>
                   <button
                     type="button"

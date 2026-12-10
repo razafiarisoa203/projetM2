@@ -20,7 +20,7 @@ const SuperAdminRoute = ({ children }: { children: any }) => {
   }
 
   if (!isSuperAdmin(user)) {
-    return <Navigate to="/dashboard" replace state={{ from: location }} />;
+    return <Navigate to="/dashboard-client" replace state={{ from: location }} />;
   }
 
   return children;

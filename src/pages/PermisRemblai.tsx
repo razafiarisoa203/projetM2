@@ -60,7 +60,7 @@ const PermisRemblai = () => {
               </Link>
               <ChevronRight className="w-4 h-4 mx-2 text-gray-400 dark:text-gray-500" />
               <Link 
-                to="/dashboard" 
+                to="/dashboard-client" 
                 className="hover:text-green-600 dark:hover:text-green-400 transition-colors"
               >
                 Dashboard

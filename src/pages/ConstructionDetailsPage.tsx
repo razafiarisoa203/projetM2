@@ -251,7 +251,7 @@ const ConstructionDetailsPage = () => {
             <nav className="flex items-center text-sm text-gray-100 mb-6" aria-label="Breadcrumb">
               <Link to="/" className="text-black">Accueil</Link>
               <ChevronRight className="w-4 h-4 mx-2 text-black" />
-              <Link to="/dashboard" className="text-black">Dashboard</Link>
+              <Link to="/dashboard-client" className="text-black">Dashboard</Link>
               <ChevronRight className="w-4 h-4 mx-2 text-black" />
               <Link to="/permis-list" className="text-black">Permis de construction</Link>
               <ChevronRight className="w-4 h-4 mx-2 text-black" />

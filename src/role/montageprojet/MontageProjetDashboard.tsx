@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Building2, CheckCircle2, FileStack, Pencil, Plus, Send, Trash2, Wallet, X } from "lucide-react";
+import { Building2, CheckCircle2, FileStack, MapPinned, Pencil, Plus, Send, Trash2, Wallet, X } from "lucide-react";
 import { toast } from "react-toastify";
 import RoleLayout, { type RoleNavItem } from "../../components/RoleLayout";
 
@@ -48,6 +48,7 @@ const formatDate = (iso: string) => (iso ? new Date(iso).toLocaleDateString("fr-
 
 const navItems: RoleNavItem[] = [
   { to: "/montage-projet", label: "Projets en montage", icon: FileStack, hint: "Préparation des dossiers", exact: true },
+  { to: "/carte-toliara", label: "Carte Toliara 1", icon: MapPinned, hint: "Localisation des infrastructures" },
 ];
 
 function ProjetModal({

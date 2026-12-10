@@ -21,7 +21,7 @@ const PermisHeader = ({ steps, currentStep, getStepProgress, onReset, onStepChan
                                 <button
                     type="button"
                     className="bg-gray-300 absolute top-5 left-5 p-2 rounded-md hover:bg-gray-400 transition"
-                    onClick={() => (window.location.href = "/dashboard")}
+                    onClick={() => (window.location.href = "/dashboard-client")}
                 >
                     <svg
                         xmlns="http://www.w3.org/2000/svg"

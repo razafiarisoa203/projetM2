@@ -586,7 +586,7 @@ const AlignmentDetailsPage = () => {
             <nav className="flex items-center text-sm text-gray-500 dark:text-gray-400 mb-6" aria-label="Breadcrumb">
               <Link to="/" className="hover:text-[#269745] transition-colors">Accueil</Link>
               <ChevronRight className="w-4 h-4 mx-2" />
-              <Link to="/dashboard" className="hover:text-[#269745] transition-colors">Dashboard</Link>
+              <Link to="/dashboard-client" className="hover:text-[#269745] transition-colors">Dashboard</Link>
               <ChevronRight className="w-4 h-4 mx-2" />
               <Link to="/alignement-list" className="hover:text-[#269745] transition-colors">Alignements</Link>
               <ChevronRight className="w-4 h-4 mx-2" />

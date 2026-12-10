@@ -2,7 +2,6 @@ import { useContext } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   ChevronRight,
-  FolderKanban,
   LogOut,
   Settings,
   ShieldCheck,
@@ -12,9 +11,20 @@ import {
 import { AuthContext } from "../../context/AuthContext";
 import { logout as ssoLogout } from "../../utils/logout";
 
+export type GestionnaireTab = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  hint: string;
+  badge?: number;
+};
+
 type Props = {
   children: React.ReactNode;
   title: string;
+  tabs: GestionnaireTab[];
+  activeTab: string;
+  onTabChange: (key: string) => void;
 };
 
 type NavItem = {
@@ -22,29 +32,22 @@ type NavItem = {
   label: string;
   icon: LucideIcon;
   hint: string;
-  exact?: boolean;
 };
-
-const navItems: NavItem[] = [
-  { to: "/gestionnaire-projet", label: "Projets", icon: FolderKanban, hint: "Suivi des projets", exact: true },
-];
 
 const accountItems: NavItem[] = [
   { to: "/profil", label: "Mon profil", icon: User, hint: "Informations personnelles" },
   { to: "/parametres", label: "Paramètres", icon: Settings, hint: "Préférences du compte" },
 ];
 
-const isItemActive = (to: string, exact: boolean | undefined, pathname: string) =>
-  pathname === to || (!exact && pathname.startsWith(to + "/"));
+const isItemActive = (to: string, pathname: string) => pathname === to || pathname.startsWith(to + "/");
 
-function renderNavItem(item: NavItem, pathname: string) {
+function renderAccountItem(item: NavItem, pathname: string) {
   const Icon = item.icon;
-  const active = isItemActive(item.to, item.exact, pathname);
+  const active = isItemActive(item.to, pathname);
   return (
     <li key={item.to}>
       <NavLink
         to={item.to}
-        end={item.exact}
         className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all ${
           active
             ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100"
@@ -64,13 +67,12 @@ function renderNavItem(item: NavItem, pathname: string) {
             {item.hint}
           </span>
         </span>
-        {active ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /> : null}
       </NavLink>
     </li>
   );
 }
 
-export default function GestionnaireProjetLayout({ children, title }: Props) {
+export default function GestionnaireProjetLayout({ children, title, tabs, activeTab, onTabChange }: Props) {
   const { pathname } = useLocation();
   const auth = useContext(AuthContext) as any;
   const user = auth?.user;
@@ -84,7 +86,7 @@ export default function GestionnaireProjetLayout({ children, title }: Props) {
       .map((w: string) => w[0]?.toUpperCase())
       .join("") || "GP";
 
-  const current = [...navItems, ...accountItems].find((n) => isItemActive(n.to, n.exact, pathname));
+  const currentTab = tabs.find((t) => t.key === activeTab);
 
   const handleLogout = async () => {
     try {
@@ -111,11 +113,50 @@ export default function GestionnaireProjetLayout({ children, title }: Props) {
 
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Gestion</p>
-          <ul className="space-y-1">{navItems.map((item) => renderNavItem(item, pathname))}</ul>
+          <ul className="space-y-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = tab.key === activeTab;
+              return (
+                <li key={tab.key}>
+                  <button
+                    type="button"
+                    onClick={() => onTabChange(tab.key)}
+                    className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-all ${
+                      active
+                        ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                        active ? "bg-emerald-600 text-white shadow-sm" : "bg-slate-100 text-slate-500 group-hover:bg-slate-200 group-hover:text-slate-700"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block leading-tight ${active ? "font-semibold" : "font-medium"}`}>{tab.label}</span>
+                      <span className={`mt-0.5 block text-[11px] leading-tight ${active ? "text-emerald-700/70" : "text-slate-400"}`}>
+                        {tab.hint}
+                      </span>
+                    </span>
+                    {typeof tab.badge === "number" ? (
+                      <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold ${active ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"}`}>
+                        {tab.badge}
+                      </span>
+                    ) : active ? (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
 
           <div className="my-4 border-t border-slate-100" />
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Compte</p>
-          <ul className="space-y-1">{accountItems.map((item) => renderNavItem(item, pathname))}</ul>
+          <ul className="space-y-1">{accountItems.map((item) => renderAccountItem(item, pathname))}</ul>
         </nav>
 
         <div className="border-t border-slate-100 p-3">
@@ -147,7 +188,7 @@ export default function GestionnaireProjetLayout({ children, title }: Props) {
             <nav className="mb-0.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
               <span>Gestionnaire de projet</span>
               <ChevronRight className="h-3 w-3" />
-              <span className="text-emerald-700">{current?.label || title}</span>
+              <span className="text-emerald-700">{currentTab?.label || title}</span>
             </nav>
             <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
           </div>

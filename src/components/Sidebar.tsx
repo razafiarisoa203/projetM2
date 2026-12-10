@@ -27,8 +27,8 @@ const mainItems = [
   {
     title: "Tableau de Bord",
     icon: LayoutDashboard,
-    path: "/dashboard",
-    match: ["/dashboard"],
+    path: "/dashboard-client",
+    match: ["/dashboard-client"],
   },
   {
     title: "Alignement",
