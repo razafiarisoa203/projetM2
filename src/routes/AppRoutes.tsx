@@ -57,6 +57,7 @@ import SuperAdminUsers from "../role/superadmin/SuperAdminUsers";
 import SuperAdminRoles from "../role/superadmin/SuperAdminRoles";
 import SuperAdminPermissions from "../role/superadmin/SuperAdminPermissions";
 import SuperAdminAudit from "../role/superadmin/SuperAdminAudit";
+import SuperAdminDashboard from "../role/superadmin/SuperAdminDashboard";
 import AccessPending from "../pages/Authentification/AccessPending";
 
 // Route protǸgǸe (vǸrifie le JWT via /serviceauth/auth/verify-token)
@@ -390,7 +391,15 @@ function App() {
         />
 
         {/* Superadmin */}
-        <Route path="/superadmin" element={<Navigate to="/superadmin/utilisateurs" replace />} />
+        <Route path="/superadmin" element={<Navigate to="/superadmin/dashboard" replace />} />
+        <Route
+          path="/superadmin/dashboard"
+          element={
+            <SuperAdminRoute>
+              <SuperAdminDashboard />
+            </SuperAdminRoute>
+          }
+        />
         <Route
           path="/superadmin/utilisateurs"
           element={

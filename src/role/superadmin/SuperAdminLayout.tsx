@@ -1,5 +1,5 @@
 ﻿import React, { useContext, useEffect, useRef, useState } from "react";
-import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   LogOut,
@@ -11,7 +11,6 @@ import {
   Bell,
   ChevronRight,
   ChevronDown,
-  MapPinned,
   Settings,
   UserRound,
 } from "lucide-react";
@@ -27,11 +26,11 @@ type Props = {
 };
 
 const navItems = [
+  { to: "/superadmin/dashboard", label: "Tableau de bord", icon: LayoutDashboard, hint: "Vue d'ensemble" },
   { to: "/superadmin/utilisateurs", label: "Utilisateurs", icon: Users, hint: "Comptes & citoyens" },
   { to: "/superadmin/roles", label: "Rôles", icon: Shield, hint: "Rôles applicatifs" },
   { to: "/superadmin/permissions", label: "Permissions", icon: KeyRound, hint: "Droits d'accès" },
   { to: "/superadmin/audit", label: "Audit", icon: ScrollText, hint: "Journal d'activité" },
-  { to: "/carte-toliara", label: "Carte Toliara 1", icon: MapPinned, hint: "Cartographie Toliara 1" },
 ];
 
 function getInitials(name: string) {
@@ -59,7 +58,6 @@ function resolveProfile(source: any) {
 }
 
 export default function SuperAdminLayout({ children, title }: Props) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const current = navItems.find((n) => pathname === n.to || pathname.startsWith(n.to + "/"));
 
@@ -184,13 +182,14 @@ export default function SuperAdminLayout({ children, title }: Props) {
 
         <div className="p-3 border-t border-slate-100">
           <button
-            onClick={() => navigate("/dashboard-client")}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-red-600 hover:bg-red-50 transition-colors"
           >
-            <span className="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center">
-              <LayoutDashboard className="w-4 h-4" />
+            <span className="h-8 w-8 rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
+              <LogOut className="w-4 h-4" />
             </span>
-            <span className="font-medium">Retour au tableau de bord</span>
+            <span className="font-medium">Se déconnecter</span>
           </button>
         </div>
       </aside>
@@ -254,15 +253,6 @@ export default function SuperAdminLayout({ children, title }: Props) {
                     <Settings className="w-4 h-4" />
                     Paramètres
                   </Link>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    Déconnexion
-                  </button>
                 </div>
               )}
             </div>

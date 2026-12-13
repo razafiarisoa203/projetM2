@@ -1,4 +1,4 @@
-export function getRoleNames(user: any): string[] {
+﻿export function getRoleNames(user: any): string[] {
   const roles = Array.isArray(user?.appUserRoles) ? user.appUserRoles : [];
   return roles
     .map((ur: any) => ur?.role?.role_slug || ur?.role?.role_name || ur?.role_slug || ur?.role_name || "")
@@ -87,7 +87,7 @@ export function getHomeRouteForUser(user: any): string {
   if (names.length === 0) return "/acces";
 
   if (names.some((r) => r === "superadmin" || r === "super_admin" || r === "super-admin" || r.includes("superadmin"))) {
-    return "/superadmin/utilisateurs";
+    return "/superadmin/dashboard";
   }
   if (names.some((r) => r === "admin" || r.includes("admin"))) {
     return "/admin/bdlu";
